@@ -1,0 +1,1924 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>LCP Daily Department Shift Activity Dashboard</title>
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"></script>
+<script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
+  :root {
+    --bg: #f1f5f9;
+    --cd: #ffffff;
+    --tx: #0f172a;
+    --mu: #64748b;
+    --bd: #cbd5e1;
+    --pr: #1e56a0;
+    --hd: #0f3d73;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: 'Inter', 'Segoe UI', system-ui, -apple-system, sans-serif;
+    background: var(--bg);
+    color: var(--tx);
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .header-bar {
+    background: linear-gradient(135deg, #0f3d73 0%, #1e56a0 100%);
+    color: #fff;
+  }
+  .card {
+    background: var(--cd);
+    border: 1px solid var(--bd);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(15, 23, 42, 0.05);
+  }
+  .dept-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 9999px;
+    font-size: 11px;
+    font-weight: 600;
+  }
+  .status-run { background: #dcfce7; color: #166534; }
+  .status-stop { background: #fee2e2; color: #991b1b; }
+  .status-warn { background: #fef3c7; color: #92400e; }
+  .status-info { background: #dbeafe; color: #1e40af; }
+  .tab-btn {
+    padding: 8px 14px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 12.5px;
+    border: 1px solid var(--bd);
+    background: #fff;
+    color: var(--tx);
+    cursor: pointer;
+    transition: all 0.15s ease;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .tab-btn:hover { background: #f8fafc; }
+  .tab-btn.active {
+    background: var(--pr);
+    color: #fff;
+    border-color: var(--pr);
+    box-shadow: 0 2px 6px rgba(30, 86, 160, 0.25);
+  }
+  .shift-pill {
+    padding: 5px 11px;
+    border-radius: 6px;
+    font-weight: 700;
+    font-size: 12px;
+    border: 1px solid rgba(255,255,255,0.28);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .shift-pill:hover { background: rgba(255,255,255,0.24); }
+  .shift-pill.active {
+    background: #fff;
+    color: #0f3d73;
+    border-color: #fff;
+  }
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th, .tbl td {
+    padding: 7px 10px;
+    border-bottom: 1px solid #e2e8f0;
+    font-size: 12px;
+  }
+  .tbl th {
+    background: #f8fafc;
+    color: #475569;
+    font-weight: 700;
+    text-transform: uppercase;
+    font-size: 10.5px;
+    letter-spacing: 0.04em;
+  }
+  .inp {
+    width: 100%;
+    padding: 6px 9px;
+    border: 1px solid #cbd5e1;
+    border-radius: 6px;
+    font-size: 12.5px;
+    background: #fff;
+    color: #0f172a;
+  }
+  .inp:focus {
+    outline: none;
+    border-color: #1e56a0;
+    box-shadow: 0 0 0 3px rgba(30, 86, 160, 0.12);
+  }
+  .inp-readonly {
+    background: #f1f5f9;
+    font-weight: 700;
+    color: #0f3d73;
+    cursor: not-allowed;
+  }
+  @media print {
+    .no-print { display: none !important; }
+    body { background: #fff; padding: 0; }
+    .card { box-shadow: none; break-inside: avoid; }
+  }
+</style>
+</head>
+<body class="p-3 md:p-4 max-w-[1440px] mx-auto">
+
+<!-- TOAST CONTAINER -->
+<div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm no-print"></div>
+
+<!-- SUPABASE SETUP MODAL (ADMIN) -->
+<div id="supabaseModal" class="fixed inset-0 bg-slate-900/50 z-50 hidden items-center justify-center p-4 no-print">
+  <div class="bg-white rounded-xl shadow-xl max-w-md w-full p-5 border border-slate-200">
+    <div class="flex items-center justify-between mb-3">
+      <h3 class="text-base font-bold text-slate-900 m-0">Supabase Cloud Setup</h3>
+      <button type="button" onclick="closeSupabaseModal()" class="text-slate-400 hover:text-slate-700 font-bold">✕</button>
+    </div>
+    <p class="text-xs text-slate-500 mb-3">Paste your Supabase Project URL and Anon Public Key. Then click <b>Save &amp; Share HTML</b> to export a ready-to-host file.</p>
+    <div class="space-y-3 mb-4">
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Supabase Project URL</label>
+        <input type="url" id="inpSbUrl" class="inp" placeholder="https://xxxxxxxxxxxx.supabase.co">
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Supabase Anon Public Key</label>
+        <input type="text" id="inpSbKey" class="inp" placeholder="eyJhbGciOiJIUzI1NiIsInR5cCI6...">
+      </div>
+    </div>
+    <div class="flex justify-end gap-2">
+      <button type="button" onclick="closeSupabaseModal()" class="px-3 py-1.5 rounded-lg border border-slate-300 text-xs font-semibold text-slate-700 hover:bg-slate-50">Cancel</button>
+      <button type="button" onclick="saveSupabaseConfig()" class="px-4 py-1.5 rounded-lg bg-blue-700 text-white text-xs font-bold hover:bg-blue-800">Save &amp; Connect</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== LOGIN SCREEN ==================== -->
+<div id="loginScreen" class="min-h-[85vh] flex items-center justify-center p-4">
+  <div class="card max-w-lg w-full p-6 shadow-xl border-t-4 border-t-blue-800">
+    <div class="flex items-center gap-3 mb-4">
+      <div class="w-11 h-11 rounded-xl bg-blue-900 text-white flex items-center justify-center font-extrabold text-base">LCP</div>
+      <div>
+        <h1 class="text-lg font-extrabold text-slate-900 m-0">Limla Cement Plant</h1>
+        <p class="text-xs text-slate-500 m-0">Daily Department Shift Activity Portal</p>
+      </div>
+    </div>
+
+    <form id="loginForm" class="space-y-3 mb-5">
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">User ID</label>
+        <input type="text" id="loginUser" class="inp" placeholder="e.g. exec, admin, prod, ei, qa, pack, mech, sec" required autocomplete="username">
+      </div>
+      <div>
+        <label class="block text-[11px] font-bold uppercase text-slate-600 mb-1">Password</label>
+        <input type="password" id="loginPass" class="inp" placeholder="Enter password" required autocomplete="current-password">
+      </div>
+      <div id="loginError" class="hidden text-xs font-semibold text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2"></div>
+      <button type="submit" class="w-full py-2.5 rounded-lg bg-blue-800 hover:bg-blue-900 text-white font-bold text-sm transition">
+        Sign In to Shift Portal
+      </button>
+    </form>
+
+    <div class="border-t border-slate-200 pt-3">
+      <div class="text-[11px] font-bold uppercase text-slate-500 mb-2">Role Quick Select (User ID Only)</div>
+      <div class="grid grid-cols-2 sm:grid-cols-4 gap-1.5 text-[11px]">
+        <button type="button" onclick="quickFillLogin('admin')" class="px-2 py-1.5 rounded border border-blue-200 bg-blue-50 text-blue-900 font-bold hover:bg-blue-100 text-left">
+          Admin<br><span class="font-normal text-blue-700">ID: admin</span>
+        </button>
+        <button type="button" onclick="enterExecutiveView()" class="px-2 py-1.5 rounded border border-emerald-300 bg-emerald-50 text-emerald-900 font-bold hover:bg-emerald-100 text-left">
+          Executive<br><span class="font-normal text-emerald-700">Click to View</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('prod')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          Production<br><span class="font-normal text-slate-500">ID: prod</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('ei')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          E&amp;I<br><span class="font-normal text-slate-500">ID: ei</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('qa')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          QA Lab<br><span class="font-normal text-slate-500">ID: qa</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('pack')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          Packing<br><span class="font-normal text-slate-500">ID: pack</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('mech')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          Mechanical<br><span class="font-normal text-slate-500">ID: mech</span>
+        </button>
+        <button type="button" onclick="quickFillLogin('sec')" class="px-2 py-1.5 rounded border border-slate-200 bg-slate-50 text-slate-800 font-semibold hover:bg-slate-100 text-left">
+          Security<br><span class="font-normal text-slate-500">ID: sec</span>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== MAIN APP SHELL ==================== -->
+<div id="appShell" class="hidden">
+
+  <!-- HEADER -->
+  <header class="header-bar rounded-xl p-4 mb-3 shadow-md">
+    <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-3">
+      <div>
+        <div class="flex flex-wrap items-center gap-2">
+          <h1 class="text-lg md:text-xl font-extrabold tracking-tight m-0">LIMLA CEMENT PLANT (LCP)</h1>
+          <span id="roleBadge" class="px-2.5 py-0.5 rounded-full bg-amber-400 text-slate-900 text-[11px] font-extrabold"></span>
+          <span id="cloudSyncBadge" class="px-2 py-0.5 rounded-full bg-white/15 text-white text-[10.5px] font-semibold"></span>
+        </div>
+        <p id="headerSubtitle" class="text-xs text-blue-100 mt-0.5 m-0">Daily Department Shift Activity Report</p>
+      </div>
+
+      <div class="flex flex-wrap items-center gap-2 no-print">
+        <!-- Shared Date & Shift Filter (for Overview) -->
+        <div class="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
+          <span class="text-[11px] text-blue-100 font-semibold">Date:</span>
+          <input type="date" id="viewDatePicker" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer">
+          <select id="dateSelect" class="bg-blue-950/70 text-white text-xs font-bold rounded px-1.5 py-0.5 focus:outline-none cursor-pointer hidden" title="Jump to logged dates"></select>
+        </div>
+
+        <div class="flex items-center gap-1" id="shiftSelectorGroup">
+          <button class="shift-pill active" data-shift="ALL">All Shifts</button>
+          <button class="shift-pill" data-shift="A">Shift A</button>
+          <button class="shift-pill" data-shift="B">Shift B</button>
+          <button class="shift-pill" data-shift="C">Shift C</button>
+          <button class="shift-pill" data-shift="G">Shift G</button>
+        </div>
+
+        <!-- Admin-only Cloud Setup & Save & Share HTML -->
+        <div id="adminHeaderControls" class="hidden flex-wrap items-center gap-2">
+          <button id="btnCloudSetup" type="button" onclick="openSupabaseModal()" class="px-3 py-1.5 rounded-lg bg-emerald-500 hover:bg-emerald-600 text-emerald-950 font-bold text-xs inline-flex items-center gap-1.5 transition">
+            <i data-lucide="database" class="w-3.5 h-3.5"></i> Cloud Setup
+          </button>
+          <button id="btnSaveShareHtml" class="px-3 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-900 font-bold text-xs inline-flex items-center gap-1.5 transition">
+            <i data-lucide="share-2" class="w-3.5 h-3.5"></i> Save &amp; Share HTML
+          </button>
+        </div>
+
+        <button onclick="window.print()" class="px-2.5 py-1.5 rounded-lg bg-white/15 hover:bg-white/25 text-white font-semibold text-xs inline-flex items-center gap-1 border border-white/25 transition">
+          <i data-lucide="printer" class="w-3.5 h-3.5"></i> Print
+        </button>
+
+        <button id="btnLogout" class="px-3 py-1.5 rounded-lg bg-rose-500 hover:bg-rose-600 text-white font-bold text-xs inline-flex items-center gap-1 transition">
+          <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Switch User
+        </button>
+      </div>
+    </div>
+
+    <!-- Admin From-To Date Excel Download Bar -->
+    <div id="adminExportBar" class="hidden mt-3 pt-3 border-t border-white/20 flex-wrap items-center justify-between gap-2 no-print">
+      <div class="flex flex-wrap items-center gap-2 text-xs">
+        <span class="font-bold text-blue-100 uppercase tracking-wider text-[11px]">Excel Export Range:</span>
+        <div class="flex items-center gap-1 bg-white/10 px-2 py-1 rounded border border-white/20">
+          <span class="text-[11px] text-blue-100">From:</span>
+          <input type="date" id="exportFromDate" class="bg-transparent text-white text-xs font-bold focus:outline-none">
+        </div>
+        <div class="flex items-center gap-1 bg-white/10 px-2 py-1 rounded border border-white/20">
+          <span class="text-[11px] text-blue-100">To:</span>
+          <input type="date" id="exportToDate" class="bg-transparent text-white text-xs font-bold focus:outline-none">
+        </div>
+        <select id="exportDeptSelect" class="bg-white/15 text-white text-xs font-semibold px-2.5 py-1.5 rounded border border-white/25 focus:outline-none cursor-pointer">
+          <option value="ALL" class="text-slate-900">All Departments</option>
+          <option value="prod" class="text-slate-900">1. Production</option>
+          <option value="ei" class="text-slate-900">2. E&amp;I</option>
+          <option value="qa" class="text-slate-900">3. QA</option>
+          <option value="pack" class="text-slate-900">4. Packing Plant</option>
+          <option value="mech" class="text-slate-900">5. Mechanical</option>
+          <option value="sec" class="text-slate-900">6. Security</option>
+        </select>
+        <button id="btnExportExcel" class="px-3 py-1.5 rounded bg-white text-blue-900 hover:bg-blue-50 font-bold text-xs inline-flex items-center gap-1.5 transition">
+          <i data-lucide="download" class="w-3.5 h-3.5"></i> Download Excel
+        </button>
+      </div>
+      <div id="dataStatusLabel" class="text-[11px] text-blue-100 font-medium"></div>
+    </div>
+  </header>
+
+  <!-- NAVIGATION BAR: ENTRY FIRST, OVERVIEW SECOND -->
+  <div class="flex flex-wrap gap-2 mb-3 no-print">
+    <!-- 1st: Dept User's Own Entry Tab OR Admin Edit Any Dept Tab -->
+    <button id="tabMyDeptEntry" class="tab-btn hidden" onclick="switchMainTab('entry')">
+      <i data-lucide="clipboard-edit" class="w-4 h-4"></i> <span id="myDeptTabLabel">My Dept Entry</span>
+    </button>
+    <button id="tabAdminEntry" class="tab-btn admin-only-tab hidden" onclick="switchMainTab('entry')">
+      <i data-lucide="edit-3" class="w-4 h-4"></i> Edit Any Dept (Admin)
+    </button>
+
+    <!-- 2nd: Shift Overview (View Only for everyone) -->
+    <button id="tabOverview" class="tab-btn" onclick="switchMainTab('overview')">
+      <i data-lucide="layout-dashboard" class="w-4 h-4"></i> Shift Overview <span id="overviewReadOnlyTag" class="text-[10px] px-1.5 py-0.5 rounded bg-slate-100 text-slate-600 font-bold">View Only</span>
+    </button>
+
+    <!-- Admin-only Tabs -->
+    <button id="tabDepartments" class="tab-btn admin-only-tab hidden" onclick="switchMainTab('departments')">
+      <i data-lucide="building-2" class="w-4 h-4"></i> Department Reports (6)
+    </button>
+    <button id="tabStoppages" class="tab-btn admin-only-tab hidden" onclick="switchMainTab('stoppages')">
+      <i data-lucide="alert-triangle" class="w-4 h-4"></i> Stoppages &amp; Handover
+    </button>
+  </div>
+
+  <!-- ==================== TAB 1: SINGLE-DEPT ENTRY (OR ADMIN EDIT) ==================== -->
+  <div id="deptEntryWorkspace" class="hidden">
+    <form id="deptEntryForm" class="space-y-3">
+      <div class="card p-4">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 pb-3 mb-3">
+          <div>
+            <h2 id="entryHeading" class="text-sm font-extrabold text-blue-900 m-0">Department Shift Activity Entry</h2>
+            <p id="entrySubNote" class="text-xs text-slate-500 m-0">Select Shift, enter your department's shift activity, and submit.</p>
+          </div>
+          <button type="submit" class="px-4 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold inline-flex items-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5"></i> Save Shift Entry
+          </button>
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Report Date <span id="dateLockNote" class="text-[10px] font-normal text-amber-700"></span></label>
+            <input type="date" id="f_date" class="inp" required>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Shift</label>
+            <select id="f_shift" class="inp" required>
+              <option value="A">Shift A (06:00 – 14:00)</option>
+              <option value="B">Shift B (14:00 – 22:00)</option>
+              <option value="C">Shift C (22:00 – 06:00)</option>
+              <option value="G">Shift G (09:00 – 17:30)</option>
+            </select>
+          </div>
+          <div id="adminDeptPickerWrap" class="hidden">
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Department</label>
+            <select id="f_adminDeptSelect" class="inp">
+              <option value="prod">1. Production</option>
+              <option value="ei">2. E&amp;I</option>
+              <option value="qa">3. QA</option>
+              <option value="pack">4. Packing Plant</option>
+              <option value="mech">5. Mechanical</option>
+              <option value="sec">6. Security</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-[11px] font-bold text-slate-600 uppercase mb-1">Site Incharge Name</label>
+            <input type="text" id="f_siteIncharge" class="inp" placeholder="e.g. R. K. Patel">
+          </div>
+        </div>
+      </div>
+
+      <!-- SECTION: PRODUCTION -->
+      <div id="sec_prod" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">Production Shift Report</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Production Shift Incharge Name</label>
+            <input type="text" id="f_prodIncharge" class="inp" placeholder="Shift Incharge Name">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shift Manpower No.</label>
+            <input type="number" min="0" id="f_prodManpower" class="inp" value="0">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Remarks / Work Done</label>
+            <input type="text" id="f_prodRemarks" class="inp" placeholder="Key operational remarks...">
+          </div>
+        </div>
+        <div class="overflow-x-auto mb-3">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th class="text-left">Particular</th>
+                <th class="text-right w-32">Run Hrs</th>
+                <th class="text-right w-32">TPH</th>
+                <th class="text-right w-36">Production (MT)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr class="bg-blue-50/50 font-bold">
+                <td>Cement Mill-2 R Hrs (Total)</td>
+                <td><input type="number" step="0.01" id="f_cm2TotalHrs" class="inp inp-readonly text-right" readonly></td>
+                <td class="text-right text-slate-400">–</td>
+                <td><input type="number" step="0.01" id="f_cm2TotalProd" class="inp inp-readonly text-right" readonly></td>
+              </tr>
+              <tr>
+                <td>Cement Mill-2 OPC</td>
+                <td><input type="number" step="0.01" min="0" max="24" id="f_cm2OpcHrs" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.1" min="0" id="f_cm2OpcTph" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.01" id="f_cm2OpcProd" class="inp inp-readonly text-right" readonly></td>
+              </tr>
+              <tr>
+                <td>Cement Mill-2 PPC</td>
+                <td><input type="number" step="0.01" min="0" max="24" id="f_cm2PpcHrs" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.1" min="0" id="f_cm2PpcTph" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.01" id="f_cm2PpcProd" class="inp inp-readonly text-right" readonly></td>
+              </tr>
+              <tr>
+                <td>Coal Mill R Hrs</td>
+                <td><input type="number" step="0.01" min="0" max="24" id="f_coalHrs" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.1" min="0" id="f_coalTph" class="inp text-right prod-calc" value="0"></td>
+                <td><input type="number" step="0.01" id="f_coalProd" class="inp inp-readonly text-right" readonly></td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-600 uppercase">Production Stoppage Report</span>
+          <button type="button" onclick="addFormStoppageRow('prodStopRows')" class="text-xs font-semibold text-blue-700 hover:underline">+ Add Stoppage Row</button>
+        </div>
+        <div id="prodStopRows" class="space-y-1.5"></div>
+      </div>
+
+      <!-- SECTION: E&I -->
+      <div id="sec_ei" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">E&amp;I Shift Report</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-3 mb-3">
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">E&amp;I Shift Incharge Name</label>
+            <input type="text" id="f_eiIncharge" class="inp" placeholder="E&I Shift Incharge">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Shift Manpower No.</label>
+            <input type="number" min="0" id="f_eiManpower" class="inp" value="0">
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-slate-600 mb-1">Quality Jobs (1, 2, 3)</label>
+            <input type="text" id="f_eiQualityJobs" class="inp" placeholder="1. ... 2. ... 3. ...">
+          </div>
+        </div>
+        <div class="overflow-x-auto">
+          <table class="tbl">
+            <thead>
+              <tr>
+                <th class="text-left">Equipment</th>
+                <th class="text-left w-36">Status (E&amp;I)</th>
+                <th class="text-left">Stoppage Reason (Due to E&amp;I)</th>
+                <th class="text-right w-28">Resolve (Hrs)</th>
+                <th class="text-left">Delivery Remarks</th>
+              </tr>
+            </thead>
+            <tbody id="eiFormBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- SECTION: QA -->
+      <div id="sec_qa" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">QA Shift Report</h3>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-4 mb-3">
+          <div>
+            <div class="text-[11px] font-bold text-slate-600 uppercase mb-1.5">Grinding Quality (Shift Avg)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-slate-500">OPC Blaine</label><input type="number" step="1" id="f_qaGrindOpcBlaine" class="inp" placeholder="cm²/g"></div>
+              <div><label class="text-[11px] text-slate-500">OPC Residue 90µm (%)</label><input type="number" step="0.1" id="f_qaGrindOpcRes" class="inp" placeholder="%"></div>
+              <div><label class="text-[11px] text-slate-500">PPC Blaine</label><input type="number" step="1" id="f_qaGrindPpcBlaine" class="inp" placeholder="cm²/g"></div>
+              <div><label class="text-[11px] text-slate-500">PPC Residue 90µm (%)</label><input type="number" step="0.1" id="f_qaGrindPpcRes" class="inp" placeholder="%"></div>
+            </div>
+          </div>
+          <div>
+            <div class="text-[11px] font-bold text-slate-600 uppercase mb-1.5">Dispatch Quality (Shift Avg)</div>
+            <div class="grid grid-cols-2 gap-2">
+              <div><label class="text-[11px] text-slate-500">OPC Blaine</label><input type="number" step="1" id="f_qaDispOpcBlaine" class="inp" placeholder="cm²/g"></div>
+              <div><label class="text-[11px] text-slate-500">OPC Residue 90µm (%)</label><input type="number" step="0.1" id="f_qaDispOpcRes" class="inp" placeholder="%"></div>
+              <div><label class="text-[11px] text-slate-500">PPC Blaine</label><input type="number" step="1" id="f_qaDispPpcBlaine" class="inp" placeholder="cm²/g"></div>
+              <div><label class="text-[11px] text-slate-500">PPC Residue 90µm (%)</label><input type="number" step="0.1" id="f_qaDispPpcRes" class="inp" placeholder="%"></div>
+            </div>
+          </div>
+        </div>
+        <div class="grid grid-cols-1 md:grid-cols-5 gap-3">
+          <div><label class="text-[11px] font-semibold text-slate-600">QA Shift Manpower No.</label><input type="number" min="0" id="f_qaManpower" class="inp" value="0"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Shift Chemist Name</label><input type="text" id="f_qaChemistName" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Chemist Activity</label><input type="text" id="f_qaChemistAct" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Sample Boy Name(s)</label><input type="text" id="f_qaSampleName" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Sample Boy Activity</label><input type="text" id="f_qaSampleAct" class="inp"></div>
+        </div>
+      </div>
+
+      <!-- SECTION: PACKING PLANT -->
+      <div id="sec_pack" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">Packing Plant Shift Report</h3>
+        <div class="grid grid-cols-2 sm:grid-cols-6 gap-2.5 mb-3">
+          <div><label class="text-[11px] font-semibold text-slate-600">Packer-4 Run Hrs</label><input type="number" step="0.01" id="f_pack4Hrs" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Packer-5 Run Hrs</label><input type="number" step="0.01" id="f_pack5Hrs" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">OPC Dispatch (MT)</label><input type="number" step="0.01" id="f_packOpcMt" class="inp pack-calc" value="0"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">PPC Dispatch (MT)</label><input type="number" step="0.01" id="f_packPpcMt" class="inp pack-calc" value="0"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">MF Dispatch (MT)</label><input type="number" step="0.01" id="f_packMfMt" class="inp pack-calc" value="0"></div>
+          <div><label class="text-[11px] font-bold text-blue-900">Total Dispatch (MT)</label><input type="number" step="0.01" id="f_packTotalMt" class="inp inp-readonly" readonly></div>
+        </div>
+        <div class="grid grid-cols-1 sm:grid-cols-4 gap-2.5 mb-3">
+          <div><label class="text-[11px] font-semibold text-slate-600">Packing Incharge Name</label><input type="text" id="f_packIncharge" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Shift Manpower No.</label><input type="number" min="0" id="f_packManpower" class="inp" value="0"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Shift Job Details</label><input type="text" id="f_packJobDetails" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Open Job for Next Shift</label><input type="text" id="f_packOpenJob" class="inp"></div>
+        </div>
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-bold text-slate-600 uppercase">Packers Stoppage Report</span>
+          <button type="button" onclick="addFormStoppageRow('packStopRows')" class="text-xs font-semibold text-blue-700 hover:underline">+ Add Stoppage Row</button>
+        </div>
+        <div id="packStopRows" class="space-y-1.5"></div>
+      </div>
+
+      <!-- SECTION: MECHANICAL -->
+      <div id="sec_mech" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">Mechanical Shift Report</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div><label class="text-[11px] font-semibold text-slate-600">Mechanical Shift Incharge</label><input type="text" id="f_mechIncharge" class="inp"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Shift Manpower No.</label><input type="number" min="0" id="f_mechManpower" class="inp" value="0"></div>
+        </div>
+        <div class="space-y-2.5">
+          <div><label class="text-[11px] font-semibold text-slate-600">Shift Job Details</label><textarea id="f_mechJobDetails" rows="2" class="inp"></textarea></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Open Job for Next Shift</label><textarea id="f_mechOpenJob" rows="2" class="inp"></textarea></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Safety / Quality Notes</label><input type="text" id="f_mechSafety" class="inp"></div>
+        </div>
+      </div>
+
+      <!-- SECTION: SECURITY -->
+      <div id="sec_sec" class="dept-section card p-4 hidden">
+        <h3 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-3">Security Shift Report</h3>
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3 mb-3">
+          <div><label class="text-[11px] font-semibold text-slate-600">No. of Security Manpower</label><input type="number" min="0" id="f_secManpower" class="inp" value="0"></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">No. of Manpower Reported (Operation)</label><input type="number" min="0" id="f_secOpManpower" class="inp" value="0"></div>
+        </div>
+        <div class="space-y-2.5">
+          <div><label class="text-[11px] font-semibold text-slate-600">Observation during Shift</label><textarea id="f_secObs" rows="2" class="inp"></textarea></div>
+          <div><label class="text-[11px] font-semibold text-slate-600">Non-Working Camera</label><input type="text" id="f_secCameras" class="inp" placeholder="e.g. None / Gate-2 Cam #4"></div>
+        </div>
+      </div>
+    </form>
+
+    <!-- Submissions List (View-only for Dept users; Edit button shown ONLY to Admin) -->
+    <div class="card p-4 mt-3">
+      <h3 id="deptOwnSummaryTitle" class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-2">Department Submissions</h3>
+      <div class="overflow-x-auto"><table class="tbl" id="tblDeptOwnHistory"></table></div>
+    </div>
+  </div>
+
+  <!-- ==================== TAB 2: SHIFT OVERVIEW (VIEW-ONLY FOR EVERYONE) ==================== -->
+  <div id="viewOverview" class="hidden">
+    <div id="kpiScorecards" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mb-3"></div>
+
+    <!-- Cumulative Manpower Breakdown Card (Visible on Overview, highlighted for Admin) -->
+    <div class="card p-3.5 mb-3">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-800 m-0">Cumulative Shift Manpower Breakdown (All 6 Departments)</h2>
+        <span id="cumulativeManpowerTotal" class="text-xs font-extrabold text-blue-900 bg-blue-50 px-2.5 py-0.5 rounded-full border border-blue-200">Total: 0</span>
+      </div>
+      <div id="manpowerBreakdownGrid" class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5"></div>
+    </div>
+
+    <div class="card p-3.5 mb-3">
+      <div class="flex items-center justify-between mb-2.5">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-800 m-0">Departmental Shift Pulse</h2>
+        <span id="pulseContext" class="text-[11px] text-slate-500 font-medium"></span>
+      </div>
+      <div id="deptPulseGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-2.5"></div>
+    </div>
+
+    <div class="card p-3.5 mb-3">
+      <h2 class="text-xs font-bold uppercase tracking-wider text-blue-800 mb-2">Shift-Wise Summary Matrix (Selected Date)</h2>
+      <div class="overflow-x-auto">
+        <table class="tbl" id="tblShiftMatrix"></table>
+      </div>
+    </div>
+
+    <div class="card p-3.5">
+      <div class="flex items-center justify-between mb-2">
+        <h2 class="text-xs font-bold uppercase tracking-wider text-blue-800 m-0">Key Remarks, Open Handover Jobs &amp; Alerts</h2>
+      </div>
+      <div id="overviewAlerts" class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-3"></div>
+    </div>
+  </div>
+
+  <!-- ==================== ADMIN TAB 3: DEPARTMENT REPORTS (6) ==================== -->
+  <div id="viewDepartments" class="hidden">
+    <div class="card p-3 mb-3 flex flex-wrap items-center justify-between gap-2 no-print">
+      <div class="flex flex-wrap items-center gap-1.5" id="adminDeptFilterBar">
+        <span class="text-xs font-bold text-slate-600 mr-1">Filter Dept:</span>
+        <button class="tab-btn active !py-1 !px-2.5 !text-xs" data-dept="ALL">All (6)</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="prod">Production</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="ei">E&amp;I</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="qa">QA</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="pack">Packing</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="mech">Mechanical</button>
+        <button class="tab-btn !py-1 !px-2.5 !text-xs" data-dept="sec">Security</button>
+      </div>
+    </div>
+    <div id="deptCardsContainer" class="grid grid-cols-1 lg:grid-cols-2 gap-3"></div>
+  </div>
+
+  <!-- ==================== ADMIN TAB 4: STOPPAGES & HANDOVER ==================== -->
+  <div id="viewStoppages" class="hidden">
+    <div class="card p-4 mb-3">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 mb-3">
+        <div>
+          <h2 class="text-sm font-bold text-blue-900 m-0">Consolidated Stoppage Log (Production, E&amp;I &amp; Packing)</h2>
+          <p class="text-xs text-slate-500 m-0">All downtime events recorded for the selected date &amp; shift filter</p>
+        </div>
+        <div class="flex items-center gap-2 no-print">
+          <input type="text" id="stopSearch" placeholder="Filter reason or equipment..." class="inp w-56">
+          <select id="stopDeptFilter" class="inp w-36">
+            <option value="ALL">All Departments</option>
+            <option value="Production">Production</option>
+            <option value="E&I">E&amp;I</option>
+            <option value="Packing">Packing Plant</option>
+          </select>
+        </div>
+      </div>
+      <div class="overflow-x-auto"><table class="tbl" id="tblStoppages"></table></div>
+    </div>
+
+    <div class="card p-4">
+      <h2 class="text-sm font-bold text-blue-900 mb-2">Shift Handover &amp; Open Jobs for Next Shift</h2>
+      <div class="overflow-x-auto"><table class="tbl" id="tblHandover"></table></div>
+    </div>
+  </div>
+
+</div>
+
+<script>
+// ============================================================================
+// EMBEDDED DATA (BLANK INITIAL STATE)
+// ============================================================================
+const EMBEDDED_DATA = {
+  versionTimestamp: 1764153000000,
+  reports: []
+};
+
+// ============================================================================
+// AUTHENTICATION & ROLE DEFINITIONS
+// ============================================================================
+const USERS = {
+  admin: { pass: ['Guru', 'guru', 'admin123'], role: 'admin', label: 'Plant Admin (All Access)' },
+  exec:  { pass: ['exec123'], role: 'exec', label: 'Executive (View Only)' },
+  prod:  { pass: ['prod123'], role: 'prod', label: 'Production Department' },
+  ei:    { pass: ['ei123'],   role: 'ei',   label: 'E&I Department' },
+  qa:    { pass: ['qa123'],   role: 'qa',   label: 'QA Department' },
+  pack:  { pass: ['pack123'], role: 'pack', label: 'Packing Plant Department' },
+  mech:  { pass: ['mech123'], role: 'mech', label: 'Mechanical Department' },
+  sec:   { pass: ['sec123'],  role: 'sec',  label: 'Security Department' }
+};
+
+const DEPT_NAMES = {
+  prod: 'Production',
+  ei: 'E&I',
+  qa: 'QA Lab',
+  pack: 'Packing Plant',
+  mech: 'Mechanical',
+  sec: 'Security'
+};
+
+// ============================================================================
+// SUPABASE CONFIGURATION (Replace with your Supabase Project URL & Anon Key)
+// ============================================================================
+const EMBEDDED_SB_CONFIG = {"url": "https://mcwbgnjwqiepblauleog.supabase.co", "key": "sb_publishable_-tFGg6rGPN-1kDlYP4VOTQ_abprrmyR"};
+let SUPABASE_URL = EMBEDDED_SB_CONFIG.url;
+let SUPABASE_ANON_KEY = EMBEDDED_SB_CONFIG.key;
+(function loadSbCfg() {
+  try {
+    const saved = localStorage.getItem('lcp_supabase_cfg');
+    if (saved) {
+      const p = JSON.parse(saved);
+      if (p.url && p.key && (!SUPABASE_URL || SUPABASE_URL.includes('YOUR_SUPABASE_URL'))) {
+        SUPABASE_URL = p.url;
+        SUPABASE_ANON_KEY = p.key;
+      }
+    }
+  } catch (e) {}
+})();
+
+function isSupabaseConfigured() {
+  return SUPABASE_URL.startsWith('https://') && !SUPABASE_URL.includes('YOUR_SUPABASE_URL') && SUPABASE_ANON_KEY.length > 20;
+}
+
+function openSupabaseModal() {
+  document.getElementById('inpSbUrl').value = isSupabaseConfigured() ? SUPABASE_URL : '';
+  document.getElementById('inpSbKey').value = isSupabaseConfigured() ? SUPABASE_ANON_KEY : '';
+  const m = document.getElementById('supabaseModal');
+  m.classList.remove('hidden');
+  m.classList.add('flex');
+}
+
+function closeSupabaseModal() {
+  const m = document.getElementById('supabaseModal');
+  m.classList.add('hidden');
+  m.classList.remove('flex');
+}
+
+async function saveSupabaseConfig() {
+  const url = document.getElementById('inpSbUrl').value.trim().replace(/\/+$/, '');
+  const key = document.getElementById('inpSbKey').value.trim();
+  if (!url.startsWith('https://') || key.length < 20) {
+    showToast('Please enter a valid Supabase Project URL and Anon Key.', 'warn');
+    return;
+  }
+  SUPABASE_URL = url;
+  SUPABASE_ANON_KEY = key;
+  try { localStorage.setItem('lcp_supabase_cfg', JSON.stringify({ url, key })); } catch (e) {}
+  closeSupabaseModal();
+  await syncDateFromCloud(selectedDate);
+  renderAll();
+  showToast('Supabase configuration saved & connected!', 'success');
+}
+
+const TODAY_ISO = new Date().toLocaleDateString('en-CA');
+const STORAGE_KEY = 'lcp_shift_activity_data_v4';
+let APP_STATE = loadInitialState();
+let LOGGED_DATES = [];
+let CURRENT_USER = null;
+let selectedDate = getLatestDate();
+let selectedShift = 'ALL';
+let adminDeptFilter = 'ALL';
+let currentTab = 'entry';
+
+function loadInitialState() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && Array.isArray(parsed.reports) && parsed.versionTimestamp >= EMBEDDED_DATA.versionTimestamp) {
+        return parsed;
+      }
+    }
+  } catch (e) {}
+  return JSON.parse(JSON.stringify(EMBEDDED_DATA));
+}
+
+function saveState() {
+  APP_STATE.versionTimestamp = Date.now();
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(APP_STATE)); } catch (e) {}
+}
+
+function getLatestDate() {
+  const dates = [...new Set(APP_STATE.reports.map(r => r.date))].sort();
+  return dates.length ? dates[dates.length - 1] : TODAY_ISO;
+}
+
+function updateCloudBadge(statusText, isLive) {
+  const el = document.getElementById('cloudSyncBadge');
+  if (!el) return;
+  el.textContent = statusText;
+  el.className = isLive
+    ? 'px-2 py-0.5 rounded-full bg-emerald-400/20 border border-emerald-300/40 text-emerald-100 text-[10.5px] font-semibold'
+    : 'px-2 py-0.5 rounded-full bg-white/15 text-blue-100 text-[10.5px] font-semibold';
+}
+
+function mapRowFromDb(row) {
+  return {
+    id: row.id,
+    date: row.report_date,
+    shift: row.shift,
+    siteIncharge: row.site_incharge || '',
+    production: row.production || {},
+    ei: row.ei || { items: [] },
+    qa: row.qa || { grinding: {}, dispatch: {} },
+    packing: row.packing || {},
+    mechanical: row.mechanical || {},
+    security: row.security || {}
+  };
+}
+
+async function sbFetch(path, options = {}) {
+  const headers = Object.assign({
+    'apikey': SUPABASE_ANON_KEY,
+    'Content-Type': 'application/json'
+  }, SUPABASE_ANON_KEY.startsWith('eyJ') ? { 'Authorization': 'Bearer ' + SUPABASE_ANON_KEY } : {}, options.headers || {});
+  const res = await fetch(`${SUPABASE_URL}/rest/v1/${path}`, Object.assign({}, options, { headers }));
+  if (!res.ok) {
+    const errText = await res.text();
+    throw new Error(errText || `HTTP ${res.status}`);
+  }
+  const text = await res.text();
+  return text ? JSON.parse(text) : null;
+}
+
+async function syncDateFromCloud(dateStr) {
+  if (!isSupabaseConfigured()) {
+    updateCloudBadge('Local Mode (Set Supabase Keys)', false);
+    return;
+  }
+  try {
+    updateCloudBadge('Syncing...', true);
+    const rows = await sbFetch(`shift_reports?report_date=eq.${encodeURIComponent(dateStr)}&select=*`);
+    // Merge fetched rows for dateStr into APP_STATE.reports
+    APP_STATE.reports = APP_STATE.reports.filter(r => r.date !== dateStr).concat((rows || []).map(mapRowFromDb));
+    const dateRows = await sbFetch('shift_reports?select=report_date&order=report_date.desc');
+    LOGGED_DATES = [...new Set((dateRows || []).map(r => r.report_date))];
+    saveState();
+    updateCloudBadge('Supabase Live', true);
+  } catch (err) {
+    console.error('Supabase sync error:', err);
+    updateCloudBadge('Offline / Sync Error', false);
+    showToast('Cloud sync failed: ' + err.message, 'error');
+  }
+}
+
+async function saveDeptToCloud(date, shift, siteIncharge, dept, deptData) {
+  if (!isSupabaseConfigured()) return;
+  const id = `${date}_${shift}`;
+  const colMap = { prod: 'production', ei: 'ei', qa: 'qa', pack: 'packing', mech: 'mechanical', sec: 'security' };
+  const colName = colMap[dept];
+  const patchBody = { site_incharge: siteIncharge, updated_at: new Date().toISOString() };
+  patchBody[colName] = deptData;
+
+  const updated = await sbFetch(`shift_reports?id=eq.${encodeURIComponent(id)}`, {
+    method: 'PATCH',
+    headers: { 'Prefer': 'return=representation' },
+    body: JSON.stringify(patchBody)
+  });
+
+  if (!updated || updated.length === 0) {
+    const insertBody = {
+      id,
+      report_date: date,
+      shift,
+      site_incharge: siteIncharge,
+      updated_at: new Date().toISOString()
+    };
+    insertBody[colName] = deptData;
+    await sbFetch('shift_reports', {
+      method: 'POST',
+      headers: { 'Prefer': 'return=representation' },
+      body: JSON.stringify(insertBody)
+    });
+  }
+}
+
+function getDeptManpower(r, dept) {
+  if (!r) return 0;
+  if (dept === 'prod') return Number(r.production?.manpower || 0);
+  if (dept === 'ei') return Number(r.ei?.manpower || 0);
+  if (dept === 'qa') return Number(r.qa?.manpower || 0);
+  if (dept === 'pack') return Number(r.packing?.manpower || 0);
+  if (dept === 'mech') return Number(r.mechanical?.manpower || 0);
+  if (dept === 'sec') return Number(r.security?.secManpower || 0);
+  return 0;
+}
+
+function getTotalReportManpower(r) {
+  return ['prod', 'ei', 'qa', 'pack', 'mech', 'sec'].reduce((sum, d) => sum + getDeptManpower(r, d), 0);
+}
+
+// ============================================================================
+// UI HELPERS
+// ============================================================================
+function showToast(msg, type = 'info') {
+  const colors = { success: 'bg-emerald-700 text-white', error: 'bg-red-700 text-white', warn: 'bg-amber-600 text-white', info: 'bg-slate-800 text-white' };
+  const el = document.createElement('div');
+  el.className = `${colors[type] || colors.info} px-4 py-2.5 rounded-lg shadow-lg text-xs font-semibold flex items-center justify-between gap-3`;
+  el.innerHTML = `<span>${msg}</span><button class="opacity-75 hover:opacity-100 font-bold" onclick="this.parentElement.remove()">✕</button>`;
+  document.getElementById('toastContainer').appendChild(el);
+  setTimeout(() => { if (el.parentElement) el.remove(); }, 4000);
+}
+
+function fmt(n, d = 1) {
+  if (n === null || n === undefined || isNaN(n)) return '–';
+  return Number(n).toLocaleString('en-IN', { minimumFractionDigits: d, maximumFractionDigits: d });
+}
+
+function avg(arr) {
+  const valid = arr.filter(v => v !== null && v !== undefined && !isNaN(v) && Number(v) > 0);
+  return valid.length ? valid.reduce((a, b) => a + Number(b), 0) / valid.length : null;
+}
+
+// ============================================================================
+// LOGIN / LOGOUT FLOW
+// ============================================================================
+function enterExecutiveView() {
+  CURRENT_USER = { id: 'exec', role: 'exec', label: 'Executive (View Only)' };
+  enterPortal();
+}
+
+function quickFillLogin(u) {
+  document.getElementById('loginUser').value = u;
+  document.getElementById('loginPass').value = '';
+  document.getElementById('loginPass').focus();
+  document.getElementById('loginError').classList.add('hidden');
+}
+
+document.getElementById('loginForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const u = document.getElementById('loginUser').value.trim().toLowerCase();
+  const p = document.getElementById('loginPass').value.trim();
+  const errEl = document.getElementById('loginError');
+
+  const userRec = USERS[u];
+  if (!userRec || !userRec.pass.includes(p)) {
+    errEl.textContent = 'Invalid User ID or Password. Please check and try again.';
+    errEl.classList.remove('hidden');
+    return;
+  }
+
+  errEl.classList.add('hidden');
+  CURRENT_USER = { id: u, role: userRec.role, label: userRec.label };
+  enterPortal();
+});
+
+document.getElementById('btnLogout').addEventListener('click', () => {
+  CURRENT_USER = null;
+  document.getElementById('appShell').classList.add('hidden');
+  document.getElementById('loginScreen').classList.remove('hidden');
+  document.getElementById('loginPass').value = '';
+});
+
+async function enterPortal() {
+  document.getElementById('loginScreen').classList.add('hidden');
+  document.getElementById('appShell').classList.remove('hidden');
+  document.getElementById('roleBadge').textContent = CURRENT_USER.label;
+
+  const isAdmin = CURRENT_USER.role === 'admin';
+  const isExec = CURRENT_USER.role === 'exec';
+  const canSeeAllDepts = isAdmin || isExec;
+
+  // Admin-only Save & Share HTML; Export bar for Admin & Exec
+  document.getElementById('adminHeaderControls').classList.toggle('hidden', !isAdmin);
+  document.getElementById('adminHeaderControls').classList.toggle('flex', isAdmin);
+  document.getElementById('adminExportBar').classList.toggle('hidden', !canSeeAllDepts);
+  document.getElementById('adminExportBar').classList.toggle('flex', canSeeAllDepts);
+  document.getElementById('adminDeptPickerWrap').classList.toggle('hidden', !isAdmin);
+
+  // Tabs visibility
+  document.getElementById('tabDepartments').classList.toggle('hidden', !canSeeAllDepts);
+  document.getElementById('tabStoppages').classList.toggle('hidden', !canSeeAllDepts);
+  document.getElementById('tabAdminEntry').classList.toggle('hidden', !isAdmin);
+  document.getElementById('tabMyDeptEntry').classList.toggle('hidden', canSeeAllDepts);
+  document.getElementById('overviewReadOnlyTag').classList.toggle('hidden', isAdmin);
+
+  // Lock f_date to TODAY_ISO for individual departments; unlock for Admin
+  const fDateEl = document.getElementById('f_date');
+  const dateLockNote = document.getElementById('dateLockNote');
+  if (isExec) {
+    document.getElementById('headerSubtitle').textContent = 'Executive Portal (View Only) — All Shifts, All 6 Departments & From-To Excel Export';
+    document.getElementById('exportFromDate').value = selectedDate;
+    document.getElementById('exportToDate').value = selectedDate;
+  } else if (!isAdmin) {
+    selectedDate = TODAY_ISO;
+    fDateEl.value = TODAY_ISO;
+    fDateEl.min = TODAY_ISO;
+    fDateEl.max = TODAY_ISO;
+    fDateEl.readOnly = true;
+    fDateEl.classList.add('inp-readonly');
+    dateLockNote.textContent = '(Locked to Today)';
+    document.getElementById('myDeptTabLabel').textContent = `${DEPT_NAMES[CURRENT_USER.role]} Entry`;
+    document.getElementById('headerSubtitle').textContent = `${CURRENT_USER.label} — Dept Entry & View-Only Shift Overview`;
+    document.getElementById('entrySubNote').textContent = `Enter today's (${TODAY_ISO}) ${DEPT_NAMES[CURRENT_USER.role]} shift details. Previous dates can only be edited by Admin.`;
+  } else {
+    fDateEl.removeAttribute('min');
+    fDateEl.removeAttribute('max');
+    fDateEl.readOnly = false;
+    fDateEl.classList.remove('inp-readonly');
+    dateLockNote.textContent = '(Admin: Any Date)';
+    document.getElementById('headerSubtitle').textContent = 'Admin Portal — Edit Any Date/Dept, Cumulative Manpower & From-To Excel Export';
+    document.getElementById('entrySubNote').textContent = 'Admin Mode: Select any Date, Shift, and Department to enter or edit records.';
+    document.getElementById('exportFromDate').value = selectedDate;
+    document.getElementById('exportToDate').value = selectedDate;
+  }
+
+  await syncDateFromCloud(canSeeAllDepts ? selectedDate : TODAY_ISO);
+  // Admin & Executive open Shift Overview first by default; Department users open Entry first
+  switchMainTab(canSeeAllDepts ? 'overview' : 'entry');
+  if (window.lucide) lucide.createIcons();
+}
+
+// ============================================================================
+// NAVIGATION & VIEW RENDERERS
+// ============================================================================
+function switchMainTab(tab) {
+  const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+  const isExec = CURRENT_USER && CURRENT_USER.role === 'exec';
+  if (!isAdmin && !isExec && (tab === 'departments' || tab === 'stoppages')) tab = 'overview';
+  if (isExec && tab === 'entry') tab = 'overview';
+
+  currentTab = tab;
+  document.getElementById('deptEntryWorkspace').classList.toggle('hidden', tab !== 'entry');
+  document.getElementById('viewOverview').classList.toggle('hidden', tab !== 'overview');
+  document.getElementById('viewDepartments').classList.toggle('hidden', tab !== 'departments');
+  document.getElementById('viewStoppages').classList.toggle('hidden', tab !== 'stoppages');
+
+  ['tabOverview', 'tabMyDeptEntry', 'tabDepartments', 'tabStoppages', 'tabAdminEntry'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.classList.remove('active');
+  });
+
+  if (tab === 'entry') {
+    document.getElementById(isAdmin ? 'tabAdminEntry' : 'tabMyDeptEntry').classList.add('active');
+    const dept = isAdmin ? (document.getElementById('f_adminDeptSelect').value || 'prod') : CURRENT_USER.role;
+    const entryDate = isAdmin ? selectedDate : TODAY_ISO;
+    showDepartmentFormSection(dept);
+    loadDeptForm(entryDate, selectedShift === 'ALL' ? 'A' : selectedShift, dept);
+    syncHeaderSelectors();
+    return;
+  }
+
+  if (tab === 'overview') document.getElementById('tabOverview').classList.add('active');
+  else if (tab === 'departments') document.getElementById('tabDepartments').classList.add('active');
+  else if (tab === 'stoppages') document.getElementById('tabStoppages').classList.add('active');
+
+  renderAll();
+}
+
+function getFilteredReports() {
+  return APP_STATE.reports.filter(r => r.date === selectedDate && (selectedShift === 'ALL' || r.shift === selectedShift))
+    .sort((a, b) => ['A', 'B', 'C', 'G'].indexOf(a.shift) - ['A', 'B', 'C', 'G'].indexOf(b.shift));
+}
+
+function syncHeaderSelectors() {
+  document.getElementById('viewDatePicker').value = selectedDate;
+  const dates = [...new Set([...LOGGED_DATES, ...APP_STATE.reports.map(r => r.date)])].sort().reverse();
+  const sel = document.getElementById('dateSelect');
+  if (dates.length) {
+    sel.classList.remove('hidden');
+    sel.innerHTML = dates.map(d => `<option value="${d}">${d}</option>`).join('');
+    if (dates.includes(selectedDate)) sel.value = selectedDate;
+  } else {
+    sel.classList.add('hidden');
+  }
+
+  document.querySelectorAll('#shiftSelectorGroup .shift-pill').forEach(btn => {
+    btn.classList.toggle('active', btn.dataset.shift === selectedShift);
+  });
+
+  const lbl = document.getElementById('dataStatusLabel');
+  if (lbl) {
+    lbl.textContent = `${APP_STATE.reports.length} shift report(s) logged`;
+  }
+}
+
+function renderAll() {
+  syncHeaderSelectors();
+  renderOverview();
+  if (CURRENT_USER && (CURRENT_USER.role === 'admin' || CURRENT_USER.role === 'exec')) {
+    renderAdminDepartments();
+    renderStoppagesAndHandover();
+  }
+  if (window.lucide) lucide.createIcons();
+}
+
+function renderOverview() {
+  const reports = getFilteredReports();
+  let totOpcProd = 0, totPpcProd = 0, totCm2Hrs = 0, totCoalProd = 0, totCoalHrs = 0;
+  let totPackDisp = 0, totPackOpc = 0, totPackPpc = 0, totPackMf = 0, totPack4Hrs = 0, totPack5Hrs = 0;
+  let totStopHrs = 0, stopCount = 0;
+  const mpByDept = { prod: 0, ei: 0, qa: 0, pack: 0, mech: 0, sec: 0 };
+
+  reports.forEach(r => {
+    const p = r.production || {};
+    totOpcProd += Number(p.cm2OpcProd || 0);
+    totPpcProd += Number(p.cm2PpcProd || 0);
+    totCm2Hrs += Number(p.cm2OpcHrs || 0) + Number(p.cm2PpcHrs || 0);
+    totCoalProd += Number(p.coalProd || 0);
+    totCoalHrs += Number(p.coalHrs || 0);
+    (p.stoppages || []).forEach(s => { totStopHrs += Number(s.duration || 0); stopCount++; });
+
+    const pk = r.packing || {};
+    totPackDisp += Number(pk.totalMt || 0);
+    totPackOpc += Number(pk.opcMt || 0);
+    totPackPpc += Number(pk.ppcMt || 0);
+    totPackMf += Number(pk.mfMt || 0);
+    totPack4Hrs += Number(pk.packer4Hrs || 0);
+    totPack5Hrs += Number(pk.packer5Hrs || 0);
+    (pk.stoppages || []).forEach(s => { totStopHrs += Number(s.duration || 0); stopCount++; });
+
+    (r.ei?.items || []).forEach(it => {
+      if (Number(it.resolveHrs || 0) > 0) { totStopHrs += Number(it.resolveHrs || 0); stopCount++; }
+    });
+
+    ['prod', 'ei', 'qa', 'pack', 'mech', 'sec'].forEach(d => {
+      mpByDept[d] += getDeptManpower(r, d);
+    });
+  });
+
+  const totManpower = Object.values(mpByDept).reduce((a, b) => a + b, 0);
+  const totProd = totOpcProd + totPpcProd;
+  const avgTph = totCm2Hrs > 0 ? totProd / totCm2Hrs : 0;
+
+  document.getElementById('kpiScorecards').innerHTML = `
+    <div class="card p-3.5 border-l-4 border-l-blue-700">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cement Production (CM-2)</div>
+      <div class="text-2xl font-extrabold text-blue-900 mt-1">${fmt(totProd, 1)} <span class="text-xs font-medium text-slate-500">MT</span></div>
+      <div class="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100 flex justify-between">
+        <span>OPC: <b>${fmt(totOpcProd, 0)}</b> | PPC: <b>${fmt(totPpcProd, 0)}</b></span>
+        <span>${fmt(totCm2Hrs, 1)} Hrs (${fmt(avgTph, 0)} TPH)</span>
+      </div>
+    </div>
+    <div class="card p-3.5 border-l-4 border-l-emerald-600">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Packing Plant Dispatch</div>
+      <div class="text-2xl font-extrabold text-emerald-700 mt-1">${fmt(totPackDisp, 1)} <span class="text-xs font-medium text-slate-500">MT</span></div>
+      <div class="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100 flex justify-between">
+        <span>OPC: <b>${fmt(totPackOpc, 0)}</b> | PPC: <b>${fmt(totPackPpc, 0)}</b> | MF: <b>${fmt(totPackMf, 0)}</b></span>
+        <span>P4: ${fmt(totPack4Hrs, 1)}h | P5: ${fmt(totPack5Hrs, 1)}h</span>
+      </div>
+    </div>
+    <div class="card p-3.5 border-l-4 border-l-rose-600">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Total Stoppage &amp; Downtime</div>
+      <div class="text-2xl font-extrabold text-rose-700 mt-1">${fmt(totStopHrs, 2)} <span class="text-xs font-medium text-slate-500">Hrs</span></div>
+      <div class="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100 flex justify-between">
+        <span>Events Logged: <b>${stopCount}</b></span>
+        <span>Coal Mill: <b>${fmt(totCoalHrs, 1)}h</b> (${fmt(totCoalProd, 1)} MT)</span>
+      </div>
+    </div>
+    <div class="card p-3.5 border-l-4 border-l-amber-500">
+      <div class="text-[11px] font-bold uppercase tracking-wider text-slate-500">Cumulative Shift Manpower</div>
+      <div class="text-2xl font-extrabold text-slate-800 mt-1">${totManpower} <span class="text-xs font-medium text-slate-500">Personnel</span></div>
+      <div class="text-[11px] text-slate-600 mt-2 pt-2 border-t border-slate-100 flex justify-between">
+        <span>Shifts Logged: <b>${reports.length}</b></span>
+        <span>Date: <b>${selectedDate}</b></span>
+      </div>
+    </div>
+  `;
+
+  // Cumulative Manpower Breakdown Grid
+  document.getElementById('cumulativeManpowerTotal').textContent = `Cumulative Total: ${totManpower}`;
+  document.getElementById('manpowerBreakdownGrid').innerHTML = ['prod', 'ei', 'qa', 'pack', 'mech', 'sec'].map(d => `
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70 flex items-center justify-between">
+      <span class="text-xs font-semibold text-slate-700">${DEPT_NAMES[d]}</span>
+      <span class="text-base font-extrabold text-blue-900">${mpByDept[d]}</span>
+    </div>
+  `).join('');
+
+  document.getElementById('pulseContext').textContent = `${selectedDate} • ${selectedShift === 'ALL' ? 'All Shifts' : 'Shift ' + selectedShift}`;
+  const eiFaults = reports.reduce((acc, r) => acc + (r.ei?.items || []).filter(i => i.status === 'Not Running').length, 0);
+  const qaPpcBlaine = avg(reports.map(r => r.qa?.grinding?.ppcBlaine));
+  const qaOpcBlaine = avg(reports.map(r => r.qa?.grinding?.opcBlaine));
+  const openJobsCount = reports.reduce((acc, r) => {
+    let c = 0;
+    if (r.packing?.openJob && r.packing.openJob.toLowerCase() !== 'none') c++;
+    if (r.mechanical?.openJob && r.mechanical.openJob.toLowerCase() !== 'none') c++;
+    return acc + c;
+  }, 0);
+  const nonWorkingCams = reports.map(r => r.security?.nonWorkingCamera).filter(c => c && c.toLowerCase() !== 'none');
+
+  document.getElementById('deptPulseGrid').innerHTML = `
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">1. Production</span><span class="dept-badge ${totProd > 0 ? 'status-run' : 'status-info'}">${totProd > 0 ? 'Active' : 'No Data'}</span></div>
+      <div class="text-[11px] text-slate-600">CM-2: <b>${fmt(totCm2Hrs, 1)}h</b> • MP: <b>${mpByDept.prod}</b></div>
+    </div>
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">2. E&amp;I</span><span class="dept-badge ${eiFaults > 0 ? 'status-warn' : 'status-run'}">${eiFaults > 0 ? eiFaults + ' Fault(s)' : 'All OK'}</span></div>
+      <div class="text-[11px] text-slate-600">MP: <b>${mpByDept.ei}</b> • CM-2, Coal, P4/5</div>
+    </div>
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">3. QA Lab</span><span class="dept-badge ${qaOpcBlaine || qaPpcBlaine ? 'status-run' : 'status-info'}">${qaOpcBlaine || qaPpcBlaine ? 'Logged' : 'Pending'}</span></div>
+      <div class="text-[11px] text-slate-600">MP: <b>${mpByDept.qa}</b> • PPC: <b>${qaPpcBlaine ? fmt(qaPpcBlaine, 0) : '–'}</b></div>
+    </div>
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">4. Packing</span><span class="dept-badge ${totPackDisp > 0 ? 'status-run' : 'status-info'}">${fmt(totPackDisp, 0)} MT</span></div>
+      <div class="text-[11px] text-slate-600">MP: <b>${mpByDept.pack}</b> • P4:${fmt(totPack4Hrs, 1)}h P5:${fmt(totPack5Hrs, 1)}h</div>
+    </div>
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">5. Mechanical</span><span class="dept-badge ${openJobsCount > 0 ? 'status-warn' : 'status-run'}">${openJobsCount} Open Job</span></div>
+      <div class="text-[11px] text-slate-600">MP: <b>${mpByDept.mech}</b></div>
+    </div>
+    <div class="p-2.5 rounded-lg border border-slate-200 bg-slate-50/70">
+      <div class="flex items-center justify-between mb-1"><span class="font-bold text-xs">6. Security</span><span class="dept-badge ${nonWorkingCams.length ? 'status-stop' : 'status-run'}">${nonWorkingCams.length ? 'Cam Alert' : 'All Cams OK'}</span></div>
+      <div class="text-[11px] text-slate-600">Sec MP: <b>${mpByDept.sec}</b></div>
+    </div>
+  `;
+
+  document.getElementById('tblShiftMatrix').innerHTML = `
+    <thead>
+      <tr>
+        <th class="text-left">Shift</th>
+        <th class="text-right">CM-2 Hrs</th>
+        <th class="text-right">Total Prod (MT)</th>
+        <th class="text-right">Pack Dispatch (MT)</th>
+        <th class="text-right">Stoppage (Hrs)</th>
+        <th class="text-right">Prod MP</th>
+        <th class="text-right">E&amp;I MP</th>
+        <th class="text-right">QA MP</th>
+        <th class="text-right">Pack MP</th>
+        <th class="text-right">Mech MP</th>
+        <th class="text-right">Sec MP</th>
+        <th class="text-right">Cumulative MP</th>
+      </tr>
+    </thead>
+    <tbody>
+      ${reports.length ? reports.map(r => {
+        const p = r.production || {}, pk = r.packing || {};
+        const cm2H = Number(p.cm2OpcHrs || 0) + Number(p.cm2PpcHrs || 0);
+        const totP = Number(p.cm2OpcProd || 0) + Number(p.cm2PpcProd || 0);
+        let stH = 0;
+        (p.stoppages || []).forEach(s => stH += Number(s.duration || 0));
+        (pk.stoppages || []).forEach(s => stH += Number(s.duration || 0));
+        return `
+          <tr>
+            <td class="font-bold text-blue-900">Shift ${r.shift}</td>
+            <td class="text-right">${fmt(cm2H, 2)}</td>
+            <td class="text-right font-bold">${fmt(totP, 1)}</td>
+            <td class="text-right font-bold text-emerald-700">${fmt(pk.totalMt, 1)}</td>
+            <td class="text-right font-semibold ${stH > 0 ? 'text-rose-700' : 'text-slate-500'}">${fmt(stH, 2)}</td>
+            <td class="text-right">${getDeptManpower(r, 'prod')}</td>
+            <td class="text-right">${getDeptManpower(r, 'ei')}</td>
+            <td class="text-right">${getDeptManpower(r, 'qa')}</td>
+            <td class="text-right">${getDeptManpower(r, 'pack')}</td>
+            <td class="text-right">${getDeptManpower(r, 'mech')}</td>
+            <td class="text-right">${getDeptManpower(r, 'sec')}</td>
+            <td class="text-right font-extrabold text-blue-900">${getTotalReportManpower(r)}</td>
+          </tr>`;
+      }).join('') : '<tr><td colspan="12" class="text-center text-slate-500 py-5">No shift reports logged for this date yet.</td></tr>'}
+    </tbody>
+  `;
+
+  document.getElementById('overviewAlerts').innerHTML = reports.length ? reports.map(r => `
+    <div class="p-3 rounded-lg border border-slate-200 bg-slate-50/60">
+      <div class="flex items-center justify-between mb-1.5">
+        <span class="font-bold text-xs text-blue-900">Shift ${r.shift} Summary</span>
+        <span class="text-[11px] text-slate-500">Site: ${r.siteIncharge || '–'}</span>
+      </div>
+      <ul class="text-[11.5px] text-slate-700 space-y-1 pl-4 list-disc m-0">
+        <li><b>Prod:</b> ${r.production?.remarks || 'No remarks'}</li>
+        ${r.packing?.openJob && r.packing.openJob.toLowerCase() !== 'none' ? `<li><b>Packing Open:</b> ${r.packing.openJob}</li>` : ''}
+        ${r.mechanical?.openJob && r.mechanical.openJob.toLowerCase() !== 'none' ? `<li><b>Mech Open:</b> ${r.mechanical.openJob}</li>` : ''}
+        ${r.security?.nonWorkingCamera && r.security.nonWorkingCamera.toLowerCase() !== 'none' ? `<li class="text-rose-700"><b>Camera:</b> ${r.security.nonWorkingCamera}</li>` : ''}
+      </ul>
+    </div>
+  `).join('') : '<div class="text-xs text-slate-500 col-span-4 py-2">No remarks or alerts logged for this date.</div>';
+}
+
+function renderAdminDepartments() {
+  const reports = getFilteredReports();
+  const container = document.getElementById('deptCardsContainer');
+  if (!reports.length) {
+    container.innerHTML = `<div class="card p-6 text-center text-slate-500 col-span-2">No shift reports logged for ${selectedDate} (${selectedShift}).</div>`;
+    return;
+  }
+
+  const showDept = (d) => adminDeptFilter === 'ALL' || adminDeptFilter === d;
+
+  container.innerHTML = reports.map(r => {
+    const p = r.production || {}, ei = r.ei || {}, qa = r.qa || {}, pk = r.packing || {}, mc = r.mechanical || {}, sc = r.security || {};
+    const cm2Hrs = Number(p.cm2OpcHrs || 0) + Number(p.cm2PpcHrs || 0);
+    const cm2Prod = Number(p.cm2OpcProd || 0) + Number(p.cm2PpcProd || 0);
+    let html = '';
+
+    if (showDept('prod')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">1. Production — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500">I/C: <b>${p.incharge || '–'}</b> | MP: <b>${p.manpower || 0}</b></span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','prod')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <table class="tbl mb-2">
+          <thead><tr><th class="text-left">Particular</th><th class="text-right">Run Hrs</th><th class="text-right">TPH</th><th class="text-right">Production</th></tr></thead>
+          <tbody>
+            <tr class="font-bold bg-slate-50"><td>Cement Mill-2 R Hrs</td><td class="text-right">${fmt(cm2Hrs, 2)}</td><td class="text-right">–</td><td class="text-right">${fmt(cm2Prod, 1)} MT</td></tr>
+            <tr><td>Cement Mill-2 OPC</td><td class="text-right">${fmt(p.cm2OpcHrs, 2)}</td><td class="text-right">${fmt(p.cm2OpcTph, 1)}</td><td class="text-right">${fmt(p.cm2OpcProd, 1)} MT</td></tr>
+            <tr><td>Cement Mill-2 PPC</td><td class="text-right">${fmt(p.cm2PpcHrs, 2)}</td><td class="text-right">${fmt(p.cm2PpcTph, 1)}</td><td class="text-right">${fmt(p.cm2PpcProd, 1)} MT</td></tr>
+            <tr><td>Coal Mill R Hrs</td><td class="text-right">${fmt(p.coalHrs, 2)}</td><td class="text-right">${fmt(p.coalTph, 1)}</td><td class="text-right">${fmt(p.coalProd, 1)} MT</td></tr>
+          </tbody>
+        </table>
+        <div class="text-[11.5px] bg-slate-50 p-2 rounded border border-slate-200"><b>Remarks:</b> ${p.remarks || '–'}</div>
+      </div>`;
+
+    if (showDept('ei')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">2. E&amp;I — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500">I/C: <b>${ei.incharge || '–'}</b> | MP: <b>${ei.manpower || 0}</b></span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','ei')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <table class="tbl mb-2">
+          <thead><tr><th class="text-left">Equipment</th><th class="text-left">Status</th><th class="text-left">Reason / Delivery</th><th class="text-right">Hrs</th></tr></thead>
+          <tbody>
+            ${(ei.items || []).map(it => `<tr><td class="font-semibold">${it.equip}</td><td><span class="dept-badge ${it.status === 'Running' ? 'status-run' : 'status-stop'}">${it.status}</span></td><td>${it.reason ? `<b>${it.reason}</b> — ` : ''}${it.deliveryRemark || '–'}</td><td class="text-right">${it.resolveHrs ? fmt(it.resolveHrs, 2) : '–'}</td></tr>`).join('')}
+          </tbody>
+        </table>
+        <div class="text-[11.5px] bg-slate-50 p-2 rounded border border-slate-200 whitespace-pre-line"><b>Quality Jobs:</b>\n${ei.qualityJobs || '–'}</div>
+      </div>`;
+
+    if (showDept('qa')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">3. QA Lab — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500">Chemist: <b>${qa.chemistName || '–'}</b> | MP: <b>${qa.manpower || 0}</b></span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','qa')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <table class="tbl mb-2">
+          <thead><tr><th class="text-left">Parameter (Shift Avg)</th><th class="text-right">Grinding</th><th class="text-right">Dispatch</th></tr></thead>
+          <tbody>
+            <tr><td>OPC Blaine (cm²/g)</td><td class="text-right font-semibold">${fmt(qa.grinding?.opcBlaine, 0)}</td><td class="text-right font-semibold">${fmt(qa.dispatch?.opcBlaine, 0)}</td></tr>
+            <tr><td>OPC Residue 90 Micron (%)</td><td class="text-right">${fmt(qa.grinding?.opcRes, 2)}</td><td class="text-right">${fmt(qa.dispatch?.opcRes, 2)}</td></tr>
+            <tr><td>PPC Blaine (cm²/g)</td><td class="text-right font-semibold">${fmt(qa.grinding?.ppcBlaine, 0)}</td><td class="text-right font-semibold">${fmt(qa.dispatch?.ppcBlaine, 0)}</td></tr>
+            <tr><td>PPC Residue 90 Micron (%)</td><td class="text-right">${fmt(qa.grinding?.ppcRes, 2)}</td><td class="text-right">${fmt(qa.dispatch?.ppcRes, 2)}</td></tr>
+          </tbody>
+        </table>
+        <div class="text-[11.5px] bg-slate-50 p-2 rounded border border-slate-200"><b>Chemist:</b> ${qa.chemistAct || '–'}<br><b>Sample Boy (${qa.sampleBoyName || '–'}):</b> ${qa.sampleAct || '–'}</div>
+      </div>`;
+
+    if (showDept('pack')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">4. Packing Plant — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500">I/C: <b>${pk.incharge || '–'}</b> | MP: <b>${pk.manpower || 0}</b></span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','pack')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <table class="tbl mb-2">
+          <thead><tr><th class="text-left">Packer</th><th class="text-right">Run Hrs</th><th class="text-left">Grade</th><th class="text-right">Dispatch (MT)</th></tr></thead>
+          <tbody>
+            <tr><td>Packer No. 4</td><td class="text-right">${fmt(pk.packer4Hrs, 2)}</td><td>OPC</td><td class="text-right font-semibold">${fmt(pk.opcMt, 1)}</td></tr>
+            <tr><td>Packer No. 5</td><td class="text-right">${fmt(pk.packer5Hrs, 2)}</td><td>PPC</td><td class="text-right font-semibold">${fmt(pk.ppcMt, 1)}</td></tr>
+            <tr class="font-bold bg-slate-50"><td>Total Dispatch</td><td class="text-right">–</td><td>MF: ${fmt(pk.mfMt, 1)}</td><td class="text-right text-emerald-700">${fmt(pk.totalMt, 1)} MT</td></tr>
+          </tbody>
+        </table>
+        <div class="text-[11.5px] bg-slate-50 p-2 rounded border border-slate-200"><b>Job Details:</b> ${pk.jobDetails || '–'}<br><b>Open Job:</b> ${pk.openJob || '–'}</div>
+      </div>`;
+
+    if (showDept('mech')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">5. Mechanical — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] text-slate-500">I/C: <b>${mc.incharge || '–'}</b> | MP: <b>${mc.manpower || 0}</b></span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','mech')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <div class="text-[12px] space-y-2">
+          <div class="p-2 rounded bg-slate-50 border border-slate-200"><b>Shift Job Details:</b> ${mc.jobDetails || '–'}</div>
+          <div class="p-2 rounded bg-amber-50 border border-amber-200"><b>Open Job for Next Shift:</b> ${mc.openJob || '–'}</div>
+          <div class="p-2 rounded bg-emerald-50 border border-emerald-200"><b>Safety / Quality Notes:</b> ${mc.safetyNotes || '–'}</div>
+        </div>
+      </div>`;
+
+    if (showDept('sec')) html += `
+      <div class="card p-4">
+        <div class="flex items-center justify-between border-b border-slate-200 pb-2 mb-2.5">
+          <h3 class="text-xs font-extrabold uppercase tracking-wider text-blue-900 m-0">6. Security — Shift ${r.shift}</h3>
+          <div class="flex items-center gap-2">
+            <span class="dept-badge ${sc.nonWorkingCamera && sc.nonWorkingCamera.toLowerCase() !== 'none' ? 'status-stop' : 'status-run'}">${sc.nonWorkingCamera && sc.nonWorkingCamera.toLowerCase() !== 'none' ? 'Cam Alert' : 'Cameras OK'}</span>
+            ${CURRENT_USER && CURRENT_USER.role === 'admin' ? `<button onclick="adminEditDept('${r.date}','${r.shift}','sec')" class="px-2 py-0.5 rounded bg-amber-50 text-amber-800 border border-amber-200 text-[10.5px] font-bold hover:bg-amber-100 no-print">Edit</button>` : ''}
+          </div>
+        </div>
+        <div class="grid grid-cols-2 gap-2 mb-2">
+          <div class="p-2 rounded bg-slate-50 border border-slate-200"><div class="text-[10.5px] text-slate-500 uppercase font-bold">Security Manpower</div><div class="text-lg font-extrabold">${sc.secManpower || 0}</div></div>
+          <div class="p-2 rounded bg-slate-50 border border-slate-200"><div class="text-[10.5px] text-slate-500 uppercase font-bold">Operation Reported</div><div class="text-lg font-extrabold text-blue-800">${sc.opManpower || 0}</div></div>
+        </div>
+        <div class="text-[12px] space-y-1.5">
+          <div class="p-2 rounded bg-slate-50 border border-slate-200"><b>Observation:</b> ${sc.observation || '–'}</div>
+          <div class="p-2 rounded bg-slate-50 border border-slate-200"><b>Non-Working Camera:</b> ${sc.nonWorkingCamera || 'None'}</div>
+        </div>
+      </div>`;
+
+    return html;
+  }).join('');
+}
+
+function adminEditDept(date, shift, dept) {
+  if (!CURRENT_USER || CURRENT_USER.role !== 'admin') return;
+  document.getElementById('f_adminDeptSelect').value = dept;
+  selectedDate = date;
+  selectedShift = shift;
+  switchMainTab('entry');
+}
+
+function renderStoppagesAndHandover() {
+  const reports = getFilteredReports();
+  const query = (document.getElementById('stopSearch').value || '').toLowerCase();
+  const deptF = document.getElementById('stopDeptFilter').value;
+
+  const stopRows = [];
+  reports.forEach(r => {
+    (r.production?.stoppages || []).forEach(s => stopRows.push({ shift: r.shift, dept: 'Production', equip: 'Cement Mill-2', from: s.from, to: s.to, dur: s.duration, reason: s.reason }));
+    (r.packing?.stoppages || []).forEach(s => stopRows.push({ shift: r.shift, dept: 'Packing', equip: 'Packer 4/5', from: s.from, to: s.to, dur: s.duration, reason: s.reason }));
+    (r.ei?.items || []).forEach(it => {
+      if (it.status === 'Not Running' || Number(it.resolveHrs || 0) > 0) {
+        stopRows.push({ shift: r.shift, dept: 'E&I', equip: it.equip, from: '–', to: '–', dur: it.resolveHrs, reason: it.reason || it.deliveryRemark });
+      }
+    });
+  });
+
+  const filtered = stopRows.filter(x => (deptF === 'ALL' || x.dept === deptF) && (!query || `${x.equip} ${x.reason} ${x.dept}`.toLowerCase().includes(query)));
+
+  document.getElementById('tblStoppages').innerHTML = `
+    <thead><tr><th class="text-left">Shift</th><th class="text-left">Department</th><th class="text-left">Equipment</th><th class="text-left">Stop From</th><th class="text-left">Start To</th><th class="text-right">Duration (Hrs)</th><th class="text-left">Stoppage Reason</th></tr></thead>
+    <tbody>
+      ${filtered.length ? filtered.map(s => `<tr><td class="font-bold">Shift ${s.shift}</td><td><span class="dept-badge status-info">${s.dept}</span></td><td class="font-semibold">${s.equip}</td><td>${s.from || '–'}</td><td>${s.to || '–'}</td><td class="text-right font-bold text-rose-700">${fmt(s.dur, 2)}</td><td>${s.reason || '–'}</td></tr>`).join('') : '<tr><td colspan="7" class="text-center text-slate-500 py-4">No stoppages recorded.</td></tr>'}
+    </tbody>`;
+
+  const handovers = [];
+  reports.forEach(r => {
+    if (r.packing?.openJob && r.packing.openJob.toLowerCase() !== 'none') handovers.push({ shift: r.shift, dept: 'Packing Plant', incharge: r.packing.incharge, job: r.packing.openJob });
+    if (r.mechanical?.openJob && r.mechanical.openJob.toLowerCase() !== 'none') handovers.push({ shift: r.shift, dept: 'Mechanical', incharge: r.mechanical.incharge, job: r.mechanical.openJob });
+    if (r.security?.nonWorkingCamera && r.security.nonWorkingCamera.toLowerCase() !== 'none') handovers.push({ shift: r.shift, dept: 'Security (CCTV)', incharge: 'Security Shift', job: 'Non-working camera: ' + r.security.nonWorkingCamera });
+  });
+
+  document.getElementById('tblHandover').innerHTML = `
+    <thead><tr><th class="text-left">Shift</th><th class="text-left">Department</th><th class="text-left">Incharge</th><th class="text-left">Open Job / Action Required</th></tr></thead>
+    <tbody>
+      ${handovers.length ? handovers.map(h => `<tr><td class="font-bold">Shift ${h.shift}</td><td><span class="dept-badge status-warn">${h.dept}</span></td><td>${h.incharge || '–'}</td><td>${h.job}</td></tr>`).join('') : '<tr><td colspan="4" class="text-center text-slate-500 py-4">No open handover jobs logged.</td></tr>'}
+    </tbody>`;
+}
+
+// ============================================================================
+// SINGLE-DEPARTMENT ENTRY FORM LOGIC
+// ============================================================================
+const EI_EQUIP_LIST = ['Cement Mill 2', 'Coal Mill', 'Packer-4', 'Packer-5'];
+
+function getActiveFormDept() {
+  return CURRENT_USER.role === 'admin' ? document.getElementById('f_adminDeptSelect').value : CURRENT_USER.role;
+}
+
+function showDepartmentFormSection(dept) {
+  document.querySelectorAll('.dept-section').forEach(el => el.classList.add('hidden'));
+  const target = document.getElementById('sec_' + dept);
+  if (target) target.classList.remove('hidden');
+  document.getElementById('entryHeading').textContent = `${DEPT_NAMES[dept] || 'Department'} — Shift Activity Entry`;
+}
+
+function buildEiFormRows(items = []) {
+  document.getElementById('eiFormBody').innerHTML = EI_EQUIP_LIST.map((eq, idx) => {
+    const it = items[idx] || { equip: eq, status: 'Running', reason: '', resolveHrs: 0, deliveryRemark: '' };
+    return `
+      <tr>
+        <td class="font-semibold">${eq}</td>
+        <td><select class="inp ei-status" data-idx="${idx}"><option value="Running" ${it.status === 'Running' ? 'selected' : ''}>Running</option><option value="Not Running" ${it.status === 'Not Running' ? 'selected' : ''}>Not Running</option></select></td>
+        <td><input type="text" class="inp ei-reason" data-idx="${idx}" value="${it.reason || ''}" placeholder="Reason if stopped"></td>
+        <td><input type="number" step="0.01" min="0" class="inp text-right ei-hrs" data-idx="${idx}" value="${it.resolveHrs || 0}"></td>
+        <td><input type="text" class="inp ei-delivery" data-idx="${idx}" value="${it.deliveryRemark || ''}" placeholder="Delivery remarks"></td>
+      </tr>`;
+  }).join('');
+}
+
+function addFormStoppageRow(containerId, data = { from: '', to: '', duration: '', reason: '' }) {
+  const div = document.createElement('div');
+  div.className = 'grid grid-cols-12 gap-2 items-center stop-row';
+  div.innerHTML = `
+    <input type="text" class="inp col-span-2 stop-from" value="${data.from || ''}" placeholder="From">
+    <input type="text" class="inp col-span-2 stop-to" value="${data.to || ''}" placeholder="To">
+    <input type="number" step="0.01" min="0" class="inp col-span-2 text-right stop-dur" value="${data.duration || ''}" placeholder="Hrs">
+    <input type="text" class="inp col-span-5 stop-reason" value="${data.reason || ''}" placeholder="Stoppage reason">
+    <button type="button" onclick="this.parentElement.remove()" class="col-span-1 text-rose-600 hover:text-rose-800 font-bold text-xs">✕</button>`;
+  document.getElementById(containerId).appendChild(div);
+}
+
+function readStoppageRows(containerId) {
+  return [...document.getElementById(containerId).querySelectorAll('.stop-row')].map(row => ({
+    from: row.querySelector('.stop-from').value.trim(),
+    to: row.querySelector('.stop-to').value.trim(),
+    duration: parseFloat(row.querySelector('.stop-dur').value) || 0,
+    reason: row.querySelector('.stop-reason').value.trim()
+  })).filter(s => s.from || s.to || s.duration > 0 || s.reason);
+}
+
+function recalcFormTotals() {
+  const opcH = parseFloat(document.getElementById('f_cm2OpcHrs').value) || 0;
+  const opcT = parseFloat(document.getElementById('f_cm2OpcTph').value) || 0;
+  const ppcH = parseFloat(document.getElementById('f_cm2PpcHrs').value) || 0;
+  const ppcT = parseFloat(document.getElementById('f_cm2PpcTph').value) || 0;
+  const coalH = parseFloat(document.getElementById('f_coalHrs').value) || 0;
+  const coalT = parseFloat(document.getElementById('f_coalTph').value) || 0;
+  document.getElementById('f_cm2OpcProd').value = (opcH * opcT).toFixed(1);
+  document.getElementById('f_cm2PpcProd').value = (ppcH * ppcT).toFixed(1);
+  document.getElementById('f_coalProd').value = (coalH * coalT).toFixed(1);
+  document.getElementById('f_cm2TotalHrs').value = (opcH + ppcH).toFixed(2);
+  document.getElementById('f_cm2TotalProd').value = (opcH * opcT + ppcH * ppcT).toFixed(1);
+
+  const pkOpc = parseFloat(document.getElementById('f_packOpcMt').value) || 0;
+  const pkPpc = parseFloat(document.getElementById('f_packPpcMt').value) || 0;
+  const pkMf = parseFloat(document.getElementById('f_packMfMt').value) || 0;
+  document.getElementById('f_packTotalMt').value = (pkOpc + pkPpc + pkMf).toFixed(1);
+}
+
+function loadDeptForm(date, shift, dept) {
+  const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+  const effectiveDate = isAdmin ? date : TODAY_ISO;
+  document.getElementById('f_date').value = effectiveDate;
+  document.getElementById('f_shift').value = shift;
+  const r = isAdmin ? APP_STATE.reports.find(x => x.date === effectiveDate && x.shift === shift) : null;
+
+  document.getElementById('f_siteIncharge').value = r?.siteIncharge || '';
+
+  if (dept === 'prod') {
+    const p = r?.production || {};
+    document.getElementById('f_prodIncharge').value = p.incharge || '';
+    document.getElementById('f_prodManpower').value = p.manpower || 0;
+    document.getElementById('f_prodRemarks').value = p.remarks || '';
+    document.getElementById('f_cm2OpcHrs').value = p.cm2OpcHrs || 0;
+    document.getElementById('f_cm2OpcTph').value = p.cm2OpcTph || 0;
+    document.getElementById('f_cm2PpcHrs').value = p.cm2PpcHrs || 0;
+    document.getElementById('f_cm2PpcTph').value = p.cm2PpcTph || 0;
+    document.getElementById('f_coalHrs').value = p.coalHrs || 0;
+    document.getElementById('f_coalTph').value = p.coalTph || 0;
+    document.getElementById('prodStopRows').innerHTML = '';
+    (p.stoppages || []).forEach(s => addFormStoppageRow('prodStopRows', s));
+    if (!(p.stoppages || []).length) addFormStoppageRow('prodStopRows');
+  } else if (dept === 'ei') {
+    const ei = r?.ei || {};
+    document.getElementById('f_eiIncharge').value = ei.incharge || '';
+    document.getElementById('f_eiManpower').value = ei.manpower || 0;
+    document.getElementById('f_eiQualityJobs').value = (ei.qualityJobs || '').replace(/\n/g, ' | ');
+    buildEiFormRows(ei.items || []);
+  } else if (dept === 'qa') {
+    const qa = r?.qa || {};
+    document.getElementById('f_qaManpower').value = qa.manpower || 0;
+    document.getElementById('f_qaGrindOpcBlaine').value = qa.grinding?.opcBlaine ?? '';
+    document.getElementById('f_qaGrindOpcRes').value = qa.grinding?.opcRes ?? '';
+    document.getElementById('f_qaGrindPpcBlaine').value = qa.grinding?.ppcBlaine ?? '';
+    document.getElementById('f_qaGrindPpcRes').value = qa.grinding?.ppcRes ?? '';
+    document.getElementById('f_qaDispOpcBlaine').value = qa.dispatch?.opcBlaine ?? '';
+    document.getElementById('f_qaDispOpcRes').value = qa.dispatch?.opcRes ?? '';
+    document.getElementById('f_qaDispPpcBlaine').value = qa.dispatch?.ppcBlaine ?? '';
+    document.getElementById('f_qaDispPpcRes').value = qa.dispatch?.ppcRes ?? '';
+    document.getElementById('f_qaChemistName').value = qa.chemistName || '';
+    document.getElementById('f_qaChemistAct').value = qa.chemistAct || '';
+    document.getElementById('f_qaSampleName').value = qa.sampleBoyName || '';
+    document.getElementById('f_qaSampleAct').value = qa.sampleAct || '';
+  } else if (dept === 'pack') {
+    const pk = r?.packing || {};
+    document.getElementById('f_pack4Hrs').value = pk.packer4Hrs || 0;
+    document.getElementById('f_pack5Hrs').value = pk.packer5Hrs || 0;
+    document.getElementById('f_packOpcMt').value = pk.opcMt || 0;
+    document.getElementById('f_packPpcMt').value = pk.ppcMt || 0;
+    document.getElementById('f_packMfMt').value = pk.mfMt || 0;
+    document.getElementById('f_packIncharge').value = pk.incharge || '';
+    document.getElementById('f_packManpower').value = pk.manpower || 0;
+    document.getElementById('f_packJobDetails').value = pk.jobDetails || '';
+    document.getElementById('f_packOpenJob').value = pk.openJob || '';
+    document.getElementById('packStopRows').innerHTML = '';
+    (pk.stoppages || []).forEach(s => addFormStoppageRow('packStopRows', s));
+    if (!(pk.stoppages || []).length) addFormStoppageRow('packStopRows');
+  } else if (dept === 'mech') {
+    const mc = r?.mechanical || {};
+    document.getElementById('f_mechIncharge').value = mc.incharge || '';
+    document.getElementById('f_mechManpower').value = mc.manpower || 0;
+    document.getElementById('f_mechJobDetails').value = mc.jobDetails || '';
+    document.getElementById('f_mechOpenJob').value = mc.openJob || '';
+    document.getElementById('f_mechSafety').value = mc.safetyNotes || '';
+  } else if (dept === 'sec') {
+    const sc = r?.security || {};
+    document.getElementById('f_secManpower').value = sc.secManpower || 0;
+    document.getElementById('f_secOpManpower').value = sc.opManpower || 0;
+    document.getElementById('f_secObs').value = sc.observation || '';
+    document.getElementById('f_secCameras').value = sc.nonWorkingCamera || '';
+  }
+
+  recalcFormTotals();
+  renderDeptOwnHistory(effectiveDate, dept);
+}
+
+function renderDeptOwnHistory(date, dept) {
+  const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+  const rows = APP_STATE.reports.filter(r => r.date === date)
+    .sort((a, b) => ['A', 'B', 'C', 'G'].indexOf(a.shift) - ['A', 'B', 'C', 'G'].indexOf(b.shift));
+  document.getElementById('deptOwnSummaryTitle').textContent = `${DEPT_NAMES[dept]} Submissions on ${date}`;
+
+  const summarize = (r) => {
+    if (dept === 'prod') return `I/C: ${r.production?.incharge || '–'} | MP: ${r.production?.manpower || 0} | CM-2: ${fmt((r.production?.cm2OpcProd || 0) + (r.production?.cm2PpcProd || 0), 1)} MT`;
+    if (dept === 'ei') return `I/C: ${r.ei?.incharge || '–'} | MP: ${r.ei?.manpower || 0} | Faults: ${(r.ei?.items || []).filter(i => i.status === 'Not Running').length}`;
+    if (dept === 'qa') return `Chemist: ${r.qa?.chemistName || '–'} | MP: ${r.qa?.manpower || 0} | PPC Blaine: ${r.qa?.grinding?.ppcBlaine ?? '–'}`;
+    if (dept === 'pack') return `I/C: ${r.packing?.incharge || '–'} | MP: ${r.packing?.manpower || 0} | Dispatch: ${fmt(r.packing?.totalMt || 0, 1)} MT`;
+    if (dept === 'mech') return `I/C: ${r.mechanical?.incharge || '–'} | MP: ${r.mechanical?.manpower || 0} | ${r.mechanical?.jobDetails || '–'}`;
+    if (dept === 'sec') return `Sec MP: ${r.security?.secManpower || 0} | Ops MP: ${r.security?.opManpower || 0} | Cams: ${r.security?.nonWorkingCamera || 'None'}`;
+    return '–';
+  };
+
+  document.getElementById('tblDeptOwnHistory').innerHTML = `
+    <thead><tr><th class="text-left">Shift</th><th class="text-left">Logged Summary (${DEPT_NAMES[dept]})</th>${isAdmin ? '<th class="text-right">Action</th>' : ''}</tr></thead>
+    <tbody>
+      ${rows.length ? rows.map(r => `
+        <tr>
+          <td class="font-bold">Shift ${r.shift}</td>
+          <td>${summarize(r)}</td>
+          ${isAdmin ? `<td class="text-right"><button type="button" onclick="loadDeptForm('${r.date}','${r.shift}','${dept}')" class="text-blue-700 hover:underline font-semibold">Edit</button></td>` : ''}
+        </tr>`).join('') : `<tr><td colspan="${isAdmin ? 3 : 2}" class="text-center text-slate-500 py-3">No shifts logged on this date yet.</td></tr>`}
+    </tbody>`;
+}
+
+document.getElementById('deptEntryForm').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const isAdmin = CURRENT_USER && CURRENT_USER.role === 'admin';
+  const date = isAdmin ? document.getElementById('f_date').value : TODAY_ISO;
+  const shift = document.getElementById('f_shift').value;
+  const dept = getActiveFormDept();
+  const id = `${date}_${shift}`;
+
+  let rec = APP_STATE.reports.find(x => x.id === id);
+  if (!rec) {
+    rec = { id, date, shift, siteIncharge: '', production: {}, ei: { items: [] }, qa: { grinding: {}, dispatch: {} }, packing: {}, mechanical: {}, security: {} };
+    APP_STATE.reports.push(rec);
+  }
+  rec.siteIncharge = document.getElementById('f_siteIncharge').value.trim();
+
+  if (dept === 'prod') {
+    rec.production = {
+      incharge: document.getElementById('f_prodIncharge').value.trim(),
+      manpower: parseInt(document.getElementById('f_prodManpower').value, 10) || 0,
+      cm2OpcHrs: parseFloat(document.getElementById('f_cm2OpcHrs').value) || 0,
+      cm2OpcTph: parseFloat(document.getElementById('f_cm2OpcTph').value) || 0,
+      cm2OpcProd: parseFloat(document.getElementById('f_cm2OpcProd').value) || 0,
+      cm2PpcHrs: parseFloat(document.getElementById('f_cm2PpcHrs').value) || 0,
+      cm2PpcTph: parseFloat(document.getElementById('f_cm2PpcTph').value) || 0,
+      cm2PpcProd: parseFloat(document.getElementById('f_cm2PpcProd').value) || 0,
+      coalHrs: parseFloat(document.getElementById('f_coalHrs').value) || 0,
+      coalTph: parseFloat(document.getElementById('f_coalTph').value) || 0,
+      coalProd: parseFloat(document.getElementById('f_coalProd').value) || 0,
+      stoppages: readStoppageRows('prodStopRows'),
+      remarks: document.getElementById('f_prodRemarks').value.trim()
+    };
+  } else if (dept === 'ei') {
+    rec.ei = {
+      incharge: document.getElementById('f_eiIncharge').value.trim(),
+      manpower: parseInt(document.getElementById('f_eiManpower').value, 10) || 0,
+      items: EI_EQUIP_LIST.map((eq, idx) => ({
+        equip: eq,
+        status: document.querySelector(`.ei-status[data-idx="${idx}"]`).value,
+        reason: document.querySelector(`.ei-reason[data-idx="${idx}"]`).value.trim(),
+        resolveHrs: parseFloat(document.querySelector(`.ei-hrs[data-idx="${idx}"]`).value) || 0,
+        deliveryRemark: document.querySelector(`.ei-delivery[data-idx="${idx}"]`).value.trim()
+      })),
+      qualityJobs: document.getElementById('f_eiQualityJobs').value.trim()
+    };
+  } else if (dept === 'qa') {
+    const nOrNull = (elId) => { const v = document.getElementById(elId).value; return v === '' ? null : parseFloat(v); };
+    rec.qa = {
+      manpower: parseInt(document.getElementById('f_qaManpower').value, 10) || 0,
+      grinding: { opcBlaine: nOrNull('f_qaGrindOpcBlaine'), opcRes: nOrNull('f_qaGrindOpcRes'), ppcBlaine: nOrNull('f_qaGrindPpcBlaine'), ppcRes: nOrNull('f_qaGrindPpcRes') },
+      dispatch: { opcBlaine: nOrNull('f_qaDispOpcBlaine'), opcRes: nOrNull('f_qaDispOpcRes'), ppcBlaine: nOrNull('f_qaDispPpcBlaine'), ppcRes: nOrNull('f_qaDispPpcRes') },
+      chemistName: document.getElementById('f_qaChemistName').value.trim(),
+      chemistAct: document.getElementById('f_qaChemistAct').value.trim(),
+      sampleBoyName: document.getElementById('f_qaSampleName').value.trim(),
+      sampleAct: document.getElementById('f_qaSampleAct').value.trim()
+    };
+  } else if (dept === 'pack') {
+    rec.packing = {
+      packer4Hrs: parseFloat(document.getElementById('f_pack4Hrs').value) || 0,
+      packer5Hrs: parseFloat(document.getElementById('f_pack5Hrs').value) || 0,
+      opcMt: parseFloat(document.getElementById('f_packOpcMt').value) || 0,
+      ppcMt: parseFloat(document.getElementById('f_packPpcMt').value) || 0,
+      mfMt: parseFloat(document.getElementById('f_packMfMt').value) || 0,
+      totalMt: parseFloat(document.getElementById('f_packTotalMt').value) || 0,
+      stoppages: readStoppageRows('packStopRows'),
+      incharge: document.getElementById('f_packIncharge').value.trim(),
+      manpower: parseInt(document.getElementById('f_packManpower').value, 10) || 0,
+      jobDetails: document.getElementById('f_packJobDetails').value.trim(),
+      openJob: document.getElementById('f_packOpenJob').value.trim()
+    };
+  } else if (dept === 'mech') {
+    rec.mechanical = {
+      incharge: document.getElementById('f_mechIncharge').value.trim(),
+      manpower: parseInt(document.getElementById('f_mechManpower').value, 10) || 0,
+      jobDetails: document.getElementById('f_mechJobDetails').value.trim(),
+      openJob: document.getElementById('f_mechOpenJob').value.trim(),
+      safetyNotes: document.getElementById('f_mechSafety').value.trim()
+    };
+  } else if (dept === 'sec') {
+    rec.security = {
+      secManpower: parseInt(document.getElementById('f_secManpower').value, 10) || 0,
+      opManpower: parseInt(document.getElementById('f_secOpManpower').value, 10) || 0,
+      observation: document.getElementById('f_secObs').value.trim(),
+      nonWorkingCamera: document.getElementById('f_secCameras').value.trim() || 'None'
+    };
+  }
+
+  saveState();
+  selectedDate = date;
+  renderDeptOwnHistory(date, dept);
+  syncHeaderSelectors();
+
+  if (isSupabaseConfigured()) {
+    const colMap = { prod: rec.production, ei: rec.ei, qa: rec.qa, pack: rec.packing, mech: rec.mechanical, sec: rec.security };
+    saveDeptToCloud(date, shift, rec.siteIncharge, dept, colMap[dept])
+      .then(() => {
+        updateCloudBadge('Supabase Live', true);
+        showToast(`Saved ${DEPT_NAMES[dept]} (${date} Shift ${shift}) to Supabase!`, 'success');
+      })
+      .catch(err => {
+        updateCloudBadge('Sync Error', false);
+        showToast('Saved locally, but Supabase sync failed: ' + err.message, 'error');
+      });
+  } else {
+    showToast(`Saved ${DEPT_NAMES[dept]} report for ${date} (Shift ${shift}) locally!`, 'success');
+  }
+});
+
+// ============================================================================
+// FROM-TO DATE RANGE EXCEL EXPORT (ADMIN)
+// ============================================================================
+function buildDeptRows(r, dept) {
+  const p = r.production || {}, ei = r.ei || {}, qa = r.qa || {}, pk = r.packing || {}, mc = r.mechanical || {}, sc = r.security || {};
+  if (dept === 'prod') return [
+    ['Production Shift Report', r.date, 'Shift', r.shift],
+    ['Shift Incharge Name', p.incharge || '', 'Shift Manpower No.', p.manpower || 0],
+    ['Particular', 'Run Hrs', 'TPH', 'Production'],
+    ['Cement Mill-2 R Hrs', (p.cm2OpcHrs || 0) + (p.cm2PpcHrs || 0), '', (p.cm2OpcProd || 0) + (p.cm2PpcProd || 0)],
+    ['Cement Mill-2 OPC', p.cm2OpcHrs || 0, p.cm2OpcTph || 0, p.cm2OpcProd || 0],
+    ['Cement Mill-2 PPC', p.cm2PpcHrs || 0, p.cm2PpcTph || 0, p.cm2PpcProd || 0],
+    ['Coal Mill R Hrs', p.coalHrs || 0, p.coalTph || 0, p.coalProd || 0],
+    ['Stop from', 'Start to', 'Stoppage Duration', 'Stoppage Reason'],
+    ...(p.stoppages || []).map(s => [s.from || '', s.to || '', s.duration || 0, s.reason || '']),
+    ['Remarks/Work Done', p.remarks || '', '', '']
+  ];
+  if (dept === 'ei') return [
+    ['E&I Shift Report', r.date, 'Shift', r.shift],
+    ['Shift Incharge Name', ei.incharge || '', 'Shift Manpower No.', ei.manpower || 0],
+    ['Equipment', 'Stoppage due to E&I', 'Stoppage Reason', 'Time to resolve (Hrs)'],
+    ...(ei.items || []).map(it => [it.equip, it.status, it.reason || '', it.resolveHrs || 0]),
+    ['Delivery Remarks', '', '', ''],
+    ...(ei.items || []).map(it => [it.equip, it.deliveryRemark || '', '', '']),
+    ['Quality Jobs', ei.qualityJobs || '', '', '']
+  ];
+  if (dept === 'qa') return [
+    ['QA Shift Report', r.date, 'Shift', r.shift],
+    ['QA Manpower No.', qa.manpower || 0, '', ''],
+    ['Category', 'Parameter', 'Shift Avg', ''],
+    ['Grinding', 'OPC Blaine', qa.grinding?.opcBlaine ?? '', ''],
+    ['Grinding', 'OPC Residue 90 Micron', qa.grinding?.opcRes ?? '', ''],
+    ['Grinding', 'PPC Blaine', qa.grinding?.ppcBlaine ?? '', ''],
+    ['Grinding', 'PPC Residue 90 Micron', qa.grinding?.ppcRes ?? '', ''],
+    ['Dispatch', 'OPC Blaine', qa.dispatch?.opcBlaine ?? '', ''],
+    ['Dispatch', 'OPC Residue 90 Micron', qa.dispatch?.opcRes ?? '', ''],
+    ['Dispatch', 'PPC Blaine', qa.dispatch?.ppcBlaine ?? '', ''],
+    ['Dispatch', 'PPC Residue 90 Micron', qa.dispatch?.ppcRes ?? '', ''],
+    ['Shift Chemist Name', qa.chemistName || '', 'Activity', qa.chemistAct || ''],
+    ['Sample Boy', qa.sampleBoyName || '', 'Activity', qa.sampleAct || '']
+  ];
+  if (dept === 'pack') return [
+    ['Packing Plant Shift Report', r.date, 'Shift', r.shift],
+    ['Particular', 'Run Hrs', 'Dispatch Grade', 'MT'],
+    ['Packer No. 4 Running Hrs', pk.packer4Hrs || 0, 'OPC', pk.opcMt || 0],
+    ['Packer No. 5 Running Hrs', pk.packer5Hrs || 0, 'PPC', pk.ppcMt || 0],
+    ['Total Dispatch (MT)', pk.totalMt || 0, 'MF', pk.mfMt || 0],
+    ['Stop from', 'Start to', 'Duration (Hrs)', 'Stoppage Reason'],
+    ...(pk.stoppages || []).map(s => [s.from || '', s.to || '', s.duration || 0, s.reason || '']),
+    ['Shift Incharge', pk.incharge || '', 'Shift Manpower No.', pk.manpower || 0],
+    ['Shift Job Details', pk.jobDetails || '', 'Open Job for Next Shift', pk.openJob || '']
+  ];
+  if (dept === 'mech') return [
+    ['Mechanical Shift Report', r.date, 'Shift', r.shift],
+    ['Shift Incharge Name', 'Shift Job Details', 'Open Job for Next Shift', 'Safety/Quality Notes'],
+    [mc.incharge || '', mc.jobDetails || '', mc.openJob || '', mc.safetyNotes || ''],
+    ['Manpower No', mc.manpower || 0, '', '']
+  ];
+  if (dept === 'sec') return [
+    ['Security Shift Report', r.date, 'Shift', r.shift],
+    ['No. of Security Manpower', 'No. of Manpower Reported (Operation)', 'Observation during Shift', 'Non Working Camera'],
+    [sc.secManpower || 0, sc.opManpower || 0, sc.observation || '', sc.nonWorkingCamera || 'None']
+  ];
+  return [];
+}
+
+async function exportRangeExcel(dept, fromDate, toDate, shiftStr) {
+  if (!fromDate || !toDate || fromDate > toDate) {
+    showToast('Please select a valid From Date and To Date.', 'warn');
+    return;
+  }
+
+  let sourceReports = APP_STATE.reports;
+  if (isSupabaseConfigured()) {
+    try {
+      const rows = await sbFetch(`shift_reports?report_date=gte.${encodeURIComponent(fromDate)}&report_date=lte.${encodeURIComponent(toDate)}&select=*`);
+      sourceReports = (rows || []).map(mapRowFromDb);
+    } catch (err) {
+      showToast('Cloud fetch failed, exporting cached data: ' + err.message, 'warn');
+    }
+  }
+
+  const reports = sourceReports
+    .filter(r => r.date >= fromDate && r.date <= toDate && (shiftStr === 'ALL' || r.shift === shiftStr))
+    .sort((a, b) => a.date.localeCompare(b.date) || (['A', 'B', 'C', 'G'].indexOf(a.shift) - ['A', 'B', 'C', 'G'].indexOf(b.shift)));
+
+  if (!reports.length) {
+    showToast(`No shift reports found between ${fromDate} and ${toDate}.`, 'warn');
+    return;
+  }
+
+  const wb = XLSX.utils.book_new();
+  const deptsToInclude = dept === 'ALL' ? ['prod', 'ei', 'qa', 'pack', 'mech', 'sec'] : [dept];
+
+  // Consolidated Summary Sheet including Cumulative Manpower
+  const summaryRows = [
+    ['Limla Cement Plant - Shift Activity Export', `From: ${fromDate}`, `To: ${toDate}`, `Dept: ${dept === 'ALL' ? 'All Departments' : DEPT_NAMES[dept]}`],
+    [],
+    ['Date', 'Shift', 'Site Incharge', 'CM-2 Prod (MT)', 'Pack Dispatch (MT)', 'Prod MP', 'E&I MP', 'QA MP', 'Pack MP', 'Mech MP', 'Sec MP', 'Cumulative MP']
+  ];
+  reports.forEach(r => {
+    const p = r.production || {}, pk = r.packing || {};
+    summaryRows.push([
+      r.date, r.shift, r.siteIncharge || '',
+      (p.cm2OpcProd || 0) + (p.cm2PpcProd || 0),
+      pk.totalMt || 0,
+      getDeptManpower(r, 'prod'),
+      getDeptManpower(r, 'ei'),
+      getDeptManpower(r, 'qa'),
+      getDeptManpower(r, 'pack'),
+      getDeptManpower(r, 'mech'),
+      getDeptManpower(r, 'sec'),
+      getTotalReportManpower(r)
+    ]);
+  });
+  const wsSum = XLSX.utils.aoa_to_sheet(summaryRows);
+  wsSum['!cols'] = [{ wch: 13 }, { wch: 7 }, { wch: 16 }, { wch: 15 }, { wch: 17 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 9 }, { wch: 14 }];
+  XLSX.utils.book_append_sheet(wb, wsSum, 'Summary');
+
+  reports.forEach(r => {
+    let rows = [['Shift Report', r.date, 'Shift', r.shift]];
+    deptsToInclude.forEach(d => {
+      rows = rows.concat(buildDeptRows(r, d)).concat([[]]);
+    });
+    const ws = XLSX.utils.aoa_to_sheet(rows);
+    ws['!cols'] = [{ wch: 28 }, { wch: 24 }, { wch: 26 }, { wch: 36 }];
+    const sheetName = `${r.date.slice(5)}_${r.shift}`.slice(0, 31);
+    XLSX.utils.book_append_sheet(wb, ws, sheetName);
+  });
+
+  const deptTag = dept === 'ALL' ? 'All_Depts' : DEPT_NAMES[dept].replace(/\s+/g, '_');
+  const fname = `LCP_${deptTag}_${fromDate}_to_${toDate}.xlsx`;
+  XLSX.writeFile(wb, fname);
+  showToast(`Downloaded ${fname}`, 'success');
+}
+
+function saveAndShareHtml() {
+  APP_STATE.versionTimestamp = Date.now();
+  const html = document.documentElement.outerHTML;
+  const startMarker = 'const EMBEDDED_DATA = ';
+  const endMarker = ';\n\n// ============================================================================\n// AUTHENTICATION';
+  const sIdx = html.indexOf(startMarker), eIdx = html.indexOf(endMarker);
+  if (sIdx === -1 || eIdx === -1) {
+    showToast('Could not package standalone HTML.', 'error');
+    return;
+  }
+  let updatedHtml = '<!DOCTYPE html>\n' + html.slice(0, sIdx + startMarker.length) + JSON.stringify(APP_STATE) + html.slice(eIdx);
+  const sbMarker = 'const EMBEDDED_SB_CONFIG = ';
+  const sbEnd = ';\nlet SUPABASE_URL =';
+  const sbS = updatedHtml.indexOf(sbMarker), sbE = updatedHtml.indexOf(sbEnd);
+  if (sbS !== -1 && sbE !== -1) {
+    updatedHtml = updatedHtml.slice(0, sbS + sbMarker.length) + JSON.stringify({ url: SUPABASE_URL, key: SUPABASE_ANON_KEY }) + updatedHtml.slice(sbE);
+  }
+  const blob = new Blob([updatedHtml], { type: 'text/html;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `LCP_Shift_Dashboard_${selectedDate}.html`;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  showToast('Downloaded self-contained HTML with latest shift data!', 'success');
+}
+
+// ============================================================================
+// EVENT LISTENERS
+// ============================================================================
+document.getElementById('dateSelect').addEventListener('change', async (e) => {
+  selectedDate = e.target.value;
+  await syncDateFromCloud(selectedDate);
+  renderAll();
+});
+document.getElementById('viewDatePicker').addEventListener('change', async (e) => {
+  if (e.target.value) {
+    selectedDate = e.target.value;
+    await syncDateFromCloud(selectedDate);
+    renderAll();
+  }
+});
+
+document.querySelectorAll('#shiftSelectorGroup .shift-pill').forEach(btn => {
+  btn.addEventListener('click', () => {
+    selectedShift = btn.dataset.shift;
+    renderAll();
+  });
+});
+
+document.querySelectorAll('#adminDeptFilterBar button').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('#adminDeptFilterBar button').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    adminDeptFilter = btn.dataset.dept;
+    renderAdminDepartments();
+  });
+});
+
+document.getElementById('f_date').addEventListener('change', async (e) => {
+  if (CURRENT_USER && CURRENT_USER.role === 'admin') {
+    await syncDateFromCloud(e.target.value);
+    loadDeptForm(e.target.value, document.getElementById('f_shift').value, getActiveFormDept());
+  }
+});
+document.getElementById('f_shift').addEventListener('change', (e) => loadDeptForm(document.getElementById('f_date').value, e.target.value, getActiveFormDept()));
+document.getElementById('f_adminDeptSelect').addEventListener('change', (e) => {
+  showDepartmentFormSection(e.target.value);
+  loadDeptForm(document.getElementById('f_date').value, document.getElementById('f_shift').value, e.target.value);
+});
+
+document.getElementById('btnExportExcel').addEventListener('click', () => {
+  exportRangeExcel(
+    document.getElementById('exportDeptSelect').value,
+    document.getElementById('exportFromDate').value,
+    document.getElementById('exportToDate').value,
+    selectedShift
+  );
+});
+document.getElementById('btnSaveShareHtml').addEventListener('click', saveAndShareHtml);
+
+document.getElementById('stopSearch').addEventListener('input', renderStoppagesAndHandover);
+document.getElementById('stopDeptFilter').addEventListener('change', renderStoppagesAndHandover);
+
+document.querySelectorAll('.prod-calc, .pack-calc').forEach(el => el.addEventListener('input', recalcFormTotals));
+if (window.lucide) lucide.createIcons();
+</script>
+</body>
+</html>
