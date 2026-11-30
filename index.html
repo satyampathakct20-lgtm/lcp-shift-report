@@ -233,19 +233,21 @@
       </div>
 
       <div class="flex flex-wrap items-center gap-2 no-print">
-        <!-- Shared Date & Shift Filter (for Overview) -->
-        <div class="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
-          <span class="text-[11px] text-blue-100 font-semibold">Date:</span>
-          <input type="date" id="viewDatePicker" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer">
-          <select id="dateSelect" class="bg-blue-950/70 text-white text-xs font-bold rounded px-1.5 py-0.5 focus:outline-none cursor-pointer hidden" title="Jump to logged dates"></select>
-        </div>
+        <!-- Shared Date & Shift Filter (shown only on Overview/Reports/Stoppages, hidden on Entry) -->
+        <div id="headerFilterControls" class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5 bg-white/10 px-2.5 py-1 rounded-lg border border-white/20">
+            <span class="text-[11px] text-blue-100 font-semibold">Date:</span>
+            <input type="date" id="viewDatePicker" class="bg-transparent text-white text-xs font-bold focus:outline-none cursor-pointer">
+            <select id="dateSelect" class="bg-blue-950/70 text-white text-xs font-bold rounded px-1.5 py-0.5 focus:outline-none cursor-pointer hidden" title="Jump to logged dates"></select>
+          </div>
 
-        <div class="flex items-center gap-1" id="shiftSelectorGroup">
-          <button class="shift-pill active" data-shift="ALL">All Shifts</button>
-          <button class="shift-pill" data-shift="A">Shift A</button>
-          <button class="shift-pill" data-shift="B">Shift B</button>
-          <button class="shift-pill" data-shift="C">Shift C</button>
-          <button class="shift-pill" data-shift="G">Shift G</button>
+          <div class="flex items-center gap-1" id="shiftSelectorGroup">
+            <button class="shift-pill active" data-shift="ALL">All Shifts</button>
+            <button class="shift-pill" data-shift="A">Shift A</button>
+            <button class="shift-pill" data-shift="B">Shift B</button>
+            <button class="shift-pill" data-shift="C">Shift C</button>
+            <button class="shift-pill" data-shift="G">Shift G</button>
+          </div>
         </div>
 
         <!-- Admin-only Cloud Setup & Save & Share HTML -->
@@ -1016,6 +1018,11 @@ function switchMainTab(tab) {
   if (isExec && tab === 'entry') tab = 'overview';
 
   currentTab = tab;
+  const hdrFilters = document.getElementById('headerFilterControls');
+  if (hdrFilters) {
+    hdrFilters.classList.toggle('hidden', tab === 'entry');
+    hdrFilters.classList.toggle('flex', tab !== 'entry');
+  }
   document.getElementById('deptEntryWorkspace').classList.toggle('hidden', tab !== 'entry');
   document.getElementById('viewOverview').classList.toggle('hidden', tab !== 'overview');
   document.getElementById('viewDepartments').classList.toggle('hidden', tab !== 'departments');
